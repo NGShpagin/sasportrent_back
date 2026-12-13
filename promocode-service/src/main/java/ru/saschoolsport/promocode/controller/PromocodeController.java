@@ -46,4 +46,12 @@ public class PromocodeController {
                                                                    @Valid @RequestBody CreatePromocodeRequest request) {
         return ResponseEntity.ok(promocodeService.createPromocode(request));
     }
+
+    @PostMapping("/v1/promocodes/check")
+    public ResponseEntity<CheckPromocode.Response> checkPromocode(
+            @RequestHeader(value = "X-User-Id") UUID userId,
+            @Valid @RequestBody CheckPromocode.Request request) {
+        return ResponseEntity.ok(CheckPromocode.Response.from(
+                promocodeService.preview(request.toUseRequest(userId))));
+    }
 }

@@ -77,9 +77,28 @@ public class PromocodeService {
         return new CreatePromocodeResponse(promocodeRepository.save(promocode).getId());
     }
 
+    @Transactional(readOnly = true)
+    public UsePromocodeResponse preview(UsePromocodeRequest request) {
+        return quote(request, false);
+    }
+
     @Transactional
     public UsePromocodeResponse use(UsePromocodeRequest request) {
+        UsePromocodeResponse response = quote(request, true);
         Promocode promocode = promocodeRepository.findByCodeForUpdate(request.getCode().trim())
+                .orElseThrow(() -> new EntityNotFoundException("Promocode not found"));
+        PromocodeUsed used = new PromocodeUsed();
+        used.setPromocode(promocode);
+        used.setUserId(request.getUserId());
+        promocodeUsedRepository.save(used);
+        return response;
+    }
+
+    private UsePromocodeResponse quote(UsePromocodeRequest request, boolean lock) {
+        String code = request.getCode().trim();
+        Promocode promocode = (lock
+                ? promocodeRepository.findByCodeForUpdate(code)
+                : promocodeRepository.findByCode(code))
                 .orElseThrow(() -> new EntityNotFoundException("Promocode not found"));
         LocalDate today = LocalDate.now();
         if (!Boolean.TRUE.equals(promocode.getIsActive())) {
@@ -100,12 +119,6 @@ public class PromocodeService {
         }
 
         List<UsePromocodeResponse.Line> discounted = discountLines(promocode, request.getLines());
-
-        PromocodeUsed used = new PromocodeUsed();
-        used.setPromocode(promocode);
-        used.setUserId(request.getUserId());
-        promocodeUsedRepository.save(used);
-
         BigDecimal discountAmount = discounted.stream()
                 .map(UsePromocodeResponse.Line::getDiscountAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

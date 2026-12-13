@@ -13,18 +13,18 @@ import ru.saschoolsport.promocode.dto.UsePromocodeResponse;
 import ru.saschoolsport.promocode.service.PromocodeService;
 
 @RestController
-@RequestMapping("/")
+@RequestMapping("/v1/internal/promocodes")
 @RequiredArgsConstructor
 public class InternalPromocodeController {
 
     private final PromocodeService promocodeService;
 
-    @PostMapping("/v1/internal/promocodes/use")
+    @PostMapping("/use")
     public ResponseEntity<UsePromocodeResponse> use(@Valid @RequestBody UsePromocodeRequest request) {
         return ResponseEntity.ok(promocodeService.use(request));
     }
 
-    @PostMapping("/v1/internal/promocodes/release")
+    @PostMapping("/release")
     public ResponseEntity<Void> release(@Valid @RequestBody ReleasePromocodeRequest request) {
         promocodeService.release(request.getPromocodeId(), request.getUserId());
         return ResponseEntity.noContent().build();

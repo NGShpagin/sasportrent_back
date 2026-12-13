@@ -249,6 +249,9 @@ gateway:
         permission: cart-service.cart-items.delete
 
       - methods: [POST]
+        paths: ["/api/v1/promocodes/check"]
+
+      - methods: [POST]
         paths: ["/api/v1/promocodes"]
         permission: promocode-service.promocodes.create
 

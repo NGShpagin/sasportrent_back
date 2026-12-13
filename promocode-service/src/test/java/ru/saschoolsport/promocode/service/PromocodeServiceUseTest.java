@@ -22,6 +22,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -64,6 +65,19 @@ class PromocodeServiceUseTest {
         assertThat(response.getLines().get(0).getLineId()).isEqualTo(SKI_LINE);
         assertThat(response.getLines().get(0).getDiscountAmount()).isEqualByComparingTo("24.00");
         verify(promocodeUsedRepository).save(any());
+    }
+
+    @Test
+    void preview_returnsTheDiscountWithoutRecordingUse() {
+        promocode(Map.of());
+        UsePromocodeRequest request = new UsePromocodeRequest("SKI20", USER_ID, List.of(
+                line(SKI_LINE, SKI, 1, "100.00")));
+
+        UsePromocodeResponse response = service.preview(request);
+
+        assertThat(response.getDiscountAmount()).isEqualByComparingTo("20.00");
+        assertThat(response.getPercent()).isEqualTo(20);
+        verify(promocodeUsedRepository, never()).save(any());
     }
 
     @Test
@@ -125,7 +139,8 @@ class PromocodeServiceUseTest {
         promocode.setPercent(20);
         promocode.setIsActive(true);
         promocode.setConditions(conditions);
-        when(promocodeRepository.findByCodeForUpdate("SKI20")).thenReturn(Optional.of(promocode));
+        lenient().when(promocodeRepository.findByCode("SKI20")).thenReturn(Optional.of(promocode));
+        lenient().when(promocodeRepository.findByCodeForUpdate("SKI20")).thenReturn(Optional.of(promocode));
         when(promocodeUsedRepository.existsByPromocode_IdAndUserId(PROMO_ID, USER_ID)).thenReturn(false);
     }
 
