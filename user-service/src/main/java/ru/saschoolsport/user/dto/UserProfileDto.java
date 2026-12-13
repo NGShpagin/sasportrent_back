@@ -18,6 +18,7 @@ public class UserProfileDto {
     private String middleName;
     private String email;
     private LocalDate birthDate;
+    private Integer currentBalancePoints;
 
     public static UserProfileDto fromEntity(User user) {
         return UserProfileDto.builder()
@@ -27,6 +28,7 @@ public class UserProfileDto {
                 .middleName(user.getMiddleName())
                 .email(user.getEmail())
                 .birthDate(user.getBirthDate())
+                .currentBalancePoints(user.getCurrentBalancePoints() == null ? 0 : user.getCurrentBalancePoints())
                 .build();
     }
 }
