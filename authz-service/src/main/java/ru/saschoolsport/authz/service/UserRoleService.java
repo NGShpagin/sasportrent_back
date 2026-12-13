@@ -65,6 +65,16 @@ public class UserRoleService {
     }
 
     /**
+     * Assigns a role by code to a known user id (e.g. right after registration).
+     * No Feign call — userId is already known.
+     */
+    public void assignRoleByCode(UUID userId, String roleCode) {
+        Role role = roleRepository.findByCodeAndDeletedAtIsNull(roleCode)
+                .orElseThrow(() -> new EntityNotFoundException("Role not found: " + roleCode));
+        assignRoleToUser(userId, role.getId());
+    }
+
+    /**
      * Assigns a role to a user identified by UUID.
      * No Feign call — userId is already known (e.g. from a Kafka event).
      * DB unique constraint + exists-check = idempotent.

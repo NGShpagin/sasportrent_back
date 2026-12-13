@@ -11,6 +11,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.saschoolsport.user.client.AuthzServiceClient;
 import ru.saschoolsport.user.client.CartServiceClient;
 import ru.saschoolsport.user.dto.*;
 import ru.saschoolsport.user.entity.BalanceHistory;
@@ -31,6 +32,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class UserService {
 
+    private static final String DEFAULT_USER_ROLE = "ROLE_USER";
+
     private static final Set<String> ALLOWED_SORT_PROPERTIES = Set.of(
             "email", "firstName", "lastName", "middleName", "createdAt", "updatedAt"
     );
@@ -39,6 +42,7 @@ public class UserService {
     private final BalanceHistoryRepository balanceHistoryRepository;
     private final PasswordEncoder passwordEncoder;
     private final CartServiceClient cartServiceClient;
+    private final AuthzServiceClient authzServiceClient;
 
     @Transactional(readOnly = true)
     public UserProfileDto getUserProfile(UUID userId) {
@@ -126,6 +130,7 @@ public class UserService {
 
         User savedUser = userRepository.save(user);
         cartServiceClient.createUserCart(new InternalCreateUserCartRequest(savedUser.getId()));
+        authzServiceClient.assignRoleByCode(DEFAULT_USER_ROLE, savedUser.getId());
         return savedUser;
     }
 

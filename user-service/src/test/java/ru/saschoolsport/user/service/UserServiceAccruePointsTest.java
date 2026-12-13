@@ -7,6 +7,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import ru.saschoolsport.user.client.AuthzServiceClient;
 import ru.saschoolsport.user.client.CartServiceClient;
 import ru.saschoolsport.user.dto.AccruePointsRequest;
 import ru.saschoolsport.user.dto.AccruePointsResponse;
@@ -35,12 +36,14 @@ class UserServiceAccruePointsTest {
     @Mock BalanceHistoryRepository balanceHistoryRepository;
     @Mock PasswordEncoder passwordEncoder;
     @Mock CartServiceClient cartServiceClient;
+    @Mock AuthzServiceClient authzServiceClient;
 
     UserService service;
 
     @BeforeEach
     void setUp() {
-        service = new UserService(userRepository, balanceHistoryRepository, passwordEncoder, cartServiceClient);
+        service = new UserService(
+                userRepository, balanceHistoryRepository, passwordEncoder, cartServiceClient, authzServiceClient);
     }
 
     @Test

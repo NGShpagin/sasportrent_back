@@ -17,74 +17,39 @@ public interface ModelRepository extends JpaRepository<Model, UUID> {
 
     Page<Model> findAllByDeletedAtIsNull(Pageable pageable);
 
-    @Query(
-            value = """
-                    select distinct model from Model model
-                    join fetch model.category
-                    where model.deletedAt is null
-                      and (:filterCategories = false or model.category.id in :categoryIds)
-                      and (:minPrice is null or model.pricePerHour >= :minPrice)
-                      and (:maxPrice is null or model.pricePerHour <= :maxPrice)
-                      and (
-                        :filterAvailable = false
-                        or (:pickupPointId is null and model.isAvailable = :availableValue)
-                        or (
-                          :wantAvailableAtPoint = true
-                          and model.isAvailable = true
-                          and exists (
-                            select 1 from ModelPickupPoint link
-                            where link.model = model
-                              and link.pickupPoint.id = :pickupPointId
-                              and link.isAvailable = true
-                          )
-                        )
-                        or (
-                          :wantUnavailableAtPoint = true
-                          and (
-                            model.isAvailable = false
-                            or not exists (
-                              select 1 from ModelPickupPoint link
-                              where link.model = model
-                                and link.pickupPoint.id = :pickupPointId
-                                and link.isAvailable = true
-                            )
-                          )
-                        )
-                      )
-                    """,
-            countQuery = """
-                    select count(model) from Model model
-                    where model.deletedAt is null
-                      and (:filterCategories = false or model.category.id in :categoryIds)
-                      and (:minPrice is null or model.pricePerHour >= :minPrice)
-                      and (:maxPrice is null or model.pricePerHour <= :maxPrice)
-                      and (
-                        :filterAvailable = false
-                        or (:pickupPointId is null and model.isAvailable = :availableValue)
-                        or (
-                          :wantAvailableAtPoint = true
-                          and model.isAvailable = true
-                          and exists (
-                            select 1 from ModelPickupPoint link
-                            where link.model = model
-                              and link.pickupPoint.id = :pickupPointId
-                              and link.isAvailable = true
-                          )
-                        )
-                        or (
-                          :wantUnavailableAtPoint = true
-                          and (
-                            model.isAvailable = false
-                            or not exists (
-                              select 1 from ModelPickupPoint link
-                              where link.model = model
-                                and link.pickupPoint.id = :pickupPointId
-                                and link.isAvailable = true
-                            )
-                          )
-                        )
-                      )
-                    """)
+    @Query("""
+            select model from Model model
+            where model.deletedAt is null
+              and (:filterCategories = false or model.category.id in :categoryIds)
+              and (:minPrice is null or model.pricePerHour >= :minPrice)
+              and (:maxPrice is null or model.pricePerHour <= :maxPrice)
+              and (
+                :filterAvailable = false
+                or (:pickupPointId is null and model.isAvailable = :availableValue)
+                or (
+                  :wantAvailableAtPoint = true
+                  and model.isAvailable = true
+                  and exists (
+                    select 1 from ModelPickupPoint link
+                    where link.model = model
+                      and link.pickupPoint.id = :pickupPointId
+                      and link.isAvailable = true
+                  )
+                )
+                or (
+                  :wantUnavailableAtPoint = true
+                  and (
+                    model.isAvailable = false
+                    or not exists (
+                      select 1 from ModelPickupPoint link
+                      where link.model = model
+                        and link.pickupPoint.id = :pickupPointId
+                        and link.isAvailable = true
+                    )
+                  )
+                )
+              )
+            """)
     Page<Model> findActive(
             @Param("filterCategories") boolean filterCategories,
             @Param("categoryIds") Collection<UUID> categoryIds,

@@ -66,6 +66,15 @@ public class AuthorizationController {
         return ResponseEntity.ok(RoleDto.fromEntities(roleService.getUserRoles(userId)));
     }
 
+    /** Used by user-service after registration; no user-service round-trip (userId is already known). */
+    @PutMapping("/v1/internal/roles/{code}/users/{userId}")
+    public ResponseEntity<Void> assignRoleByCode(
+            @PathVariable("code") String code,
+            @PathVariable("userId") UUID userId) {
+        userRoleService.assignRoleByCode(userId, code);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/v1/permissions")
     public ResponseEntity<UserPermissionDto> createPermission(@Valid @RequestBody CreatePermissionRequest request) {
         UserPermission created = permissionService.createPermission(
