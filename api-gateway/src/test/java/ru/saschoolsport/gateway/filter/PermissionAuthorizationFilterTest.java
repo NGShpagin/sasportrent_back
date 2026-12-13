@@ -115,7 +115,7 @@ class PermissionAuthorizationFilterTest {
         assertRule(HttpMethod.POST, "/api/v1/models", Kind.REQUIRE, "catalog-service.models.create");
         assertRule(HttpMethod.PUT, "/api/v1/models/1", Kind.REQUIRE, "catalog-service.models.update");
         assertRule(HttpMethod.DELETE, "/api/v1/models/1", Kind.REQUIRE, "catalog-service.models.delete");
-        assertRule(HttpMethod.GET, "/api/v1/models/1", Kind.DENY, null);
+        assertRule(HttpMethod.GET, "/api/v1/models/1", Kind.REQUIRE, "catalog-service.models.read");
         assertRule(HttpMethod.GET, "/api/models", Kind.DENY, null);
     }
 

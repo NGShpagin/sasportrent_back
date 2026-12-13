@@ -47,7 +47,7 @@ class CartServiceAddModelTest {
         cart.setUserId(USER_ID);
         when(cartRepository.findByUserId(USER_ID)).thenReturn(Optional.of(cart));
         when(catalogServiceClient.getModelsInfo(any())).thenReturn(new GetModelsInfoInternalResponse(
-                List.of(new GetModelsInfoInternalResponse.ModelDto(MODEL_ID, "Fischer RC4 Race", null, null)),
+                List.of(new GetModelsInfoInternalResponse.ModelDto(MODEL_ID, "Fischer RC4 Race", null, null, null)),
                 List.of()));
 
         service.addModelToCart(USER_ID, MODEL_ID);

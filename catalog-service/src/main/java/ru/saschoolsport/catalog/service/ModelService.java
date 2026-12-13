@@ -16,10 +16,12 @@ import ru.saschoolsport.catalog.dto.GetModelsResponse;
 import ru.saschoolsport.catalog.dto.ModelRequest;
 import ru.saschoolsport.catalog.dto.ModelResponse;
 import ru.saschoolsport.catalog.entity.Category;
+import ru.saschoolsport.catalog.entity.ModelFile;
 import ru.saschoolsport.catalog.entity.ModelPickupPoint;
 import ru.saschoolsport.catalog.exception.UnresolvedReferenceException;
 import ru.saschoolsport.catalog.entity.Model;
 import ru.saschoolsport.catalog.repository.CategoryRepository;
+import ru.saschoolsport.catalog.repository.ModelFileRepository;
 import ru.saschoolsport.catalog.repository.ModelPickupPointRepository;
 import ru.saschoolsport.catalog.repository.ModelRepository;
 import ru.saschoolsport.catalog.repository.PickupPointRepository;
@@ -41,6 +43,7 @@ public class ModelService {
     private final CategoryRepository categoryRepository;
     private final ModelPickupPointRepository modelPickupPointRepository;
     private final PickupPointRepository pickupPointRepository;
+    private final ModelFileRepository modelFileRepository;
 
     @Transactional(readOnly = true)
     public GetModelsResponse getModels(
@@ -81,7 +84,17 @@ public class ModelService {
         Page<Model> models = modelRepository.findAll(
                 ModelSpecifications.listed(categories, minPrice, maxPrice, available, pickupPointId),
                 pageable);
-        return GetModelsResponse.from(models, availabilityAtPoint(models.getContent(), pickupPointId));
+        List<Model> content = models.getContent();
+        return GetModelsResponse.from(
+                models,
+                availabilityAtPoint(content, pickupPointId),
+                photoLinks(content));
+    }
+
+    @Transactional(readOnly = true)
+    public ModelResponse getModel(UUID modelId) {
+        Model model = activeModel(modelId);
+        return ModelResponse.fromEntity(model, photoLinks(List.of(model)).get(model.getId()));
     }
 
     private Map<UUID, Boolean> availabilityAtPoint(List<Model> models, UUID pickupPointId) {
@@ -113,7 +126,8 @@ public class ModelService {
         }
         Model model = new Model();
         apply(model, request, name);
-        return ModelResponse.fromEntity(modelRepository.save(model));
+        Model saved = modelRepository.save(model);
+        return ModelResponse.fromEntity(saved, photoLinks(List.of(saved)).get(saved.getId()));
     }
 
     @Transactional
@@ -150,12 +164,12 @@ public class ModelService {
     @Transactional(readOnly = true)
     public GetModelsInfoInternalResponse getModelsInternal(List<UUID> modelIds) {
         if (modelIds == null || modelIds.isEmpty()) {
-            return GetModelsInfoInternalResponse.from(List.of(), List.of());
+            return GetModelsInfoInternalResponse.from(List.of(), List.of(), Map.of());
         }
 
         List<UUID> requested = modelIds.stream().filter(Objects::nonNull).distinct().toList();
         if (requested.isEmpty()) {
-            return GetModelsInfoInternalResponse.from(List.of(), List.of());
+            return GetModelsInfoInternalResponse.from(List.of(), List.of(), Map.of());
         }
 
         Map<UUID, Model> foundById = modelRepository.findActiveByIds(requested).stream()
@@ -167,7 +181,26 @@ public class ModelService {
         List<UUID> notFound = requested.stream()
                 .filter(id -> !foundById.containsKey(id))
                 .toList();
-        return GetModelsInfoInternalResponse.from(found, notFound);
+        return GetModelsInfoInternalResponse.from(found, notFound, photoLinks(found));
+    }
+
+    private Map<UUID, String> photoLinks(Collection<Model> models) {
+        List<UUID> ids = models.stream().map(Model::getId).filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, String> links = new HashMap<>();
+        for (ModelFile file : modelFileRepository.findByModelIdIn(ids)) {
+            if (file.getModel() == null || file.getModel().getId() == null) {
+                continue;
+            }
+            String link = file.getLinkFileId();
+            if (link == null || link.isBlank()) {
+                continue;
+            }
+            links.putIfAbsent(file.getModel().getId(), link);
+        }
+        return links;
     }
 
     @Transactional(readOnly = true)

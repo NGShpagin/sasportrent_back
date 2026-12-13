@@ -23,13 +23,21 @@ public class GetModelsResponse {
     private Pagination pagination;
 
     public static GetModelsResponse from(Page<Model> page) {
-        return from(page, null);
+        return from(page, null, Map.of());
     }
 
     public static GetModelsResponse from(Page<Model> page, Map<UUID, Boolean> availabilityAtPoint) {
+        return from(page, availabilityAtPoint, Map.of());
+    }
+
+    public static GetModelsResponse from(
+            Page<Model> page,
+            Map<UUID, Boolean> availabilityAtPoint,
+            Map<UUID, String> photoLinks) {
+        Map<UUID, String> links = photoLinks == null ? Map.of() : photoLinks;
         return GetModelsResponse.builder()
                 .data(page.getContent().stream()
-                        .map(model -> ModelDto.fromEntity(model, availabilityAtPoint))
+                        .map(model -> ModelDto.fromEntity(model, availabilityAtPoint, links))
                         .toList())
                 .pagination(Pagination.from(page))
                 .build();
@@ -44,8 +52,12 @@ public class GetModelsResponse {
         private CategoryDto category;
         private BigDecimal pricePerHour;
         private Boolean isAvailable;
+        private String photoLink;
 
-        private static ModelDto fromEntity(Model model, Map<UUID, Boolean> availabilityAtPoint) {
+        private static ModelDto fromEntity(
+                Model model,
+                Map<UUID, Boolean> availabilityAtPoint,
+                Map<UUID, String> photoLinks) {
             Boolean isAvailable = availabilityAtPoint == null
                     ? model.getIsAvailable()
                     : Boolean.TRUE.equals(availabilityAtPoint.get(model.getId()));
@@ -56,6 +68,7 @@ public class GetModelsResponse {
                     .category(CategoryDto.fromEntity(model.getCategory()))
                     .pricePerHour(model.getPricePerHour())
                     .isAvailable(isAvailable)
+                    .photoLink(photoLinks.get(model.getId()))
                     .build();
         }
     }

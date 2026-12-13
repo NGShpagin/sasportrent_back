@@ -2,6 +2,7 @@ package ru.saschoolsport.catalog.service;
 
 import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.EntityNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -13,17 +14,20 @@ import ru.saschoolsport.catalog.entity.Category;
 import ru.saschoolsport.catalog.exception.UnresolvedReferenceException;
 import ru.saschoolsport.catalog.entity.Model;
 import ru.saschoolsport.catalog.repository.CategoryRepository;
+import ru.saschoolsport.catalog.repository.ModelFileRepository;
 import ru.saschoolsport.catalog.repository.ModelPickupPointRepository;
 import ru.saschoolsport.catalog.repository.ModelRepository;
 import ru.saschoolsport.catalog.repository.PickupPointRepository;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,7 +42,13 @@ class ModelServiceWriteTest {
     @Mock CategoryRepository categoryRepository;
     @Mock ModelPickupPointRepository modelPickupPointRepository;
     @Mock PickupPointRepository pickupPointRepository;
+    @Mock ModelFileRepository modelFileRepository;
     @InjectMocks ModelService service;
+
+    @BeforeEach
+    void emptyPhotos() {
+        lenient().when(modelFileRepository.findByModelIdIn(any())).thenReturn(List.of());
+    }
 
     @Test
     void createModel_savesTheModelInTheGivenCategory() {

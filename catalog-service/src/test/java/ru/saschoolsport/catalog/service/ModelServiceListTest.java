@@ -1,6 +1,7 @@
 package ru.saschoolsport.catalog.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -12,10 +13,12 @@ import org.springframework.data.jpa.domain.Specification;
 import ru.saschoolsport.catalog.dto.GetModelsResponse;
 import ru.saschoolsport.catalog.entity.Category;
 import ru.saschoolsport.catalog.entity.Model;
+import ru.saschoolsport.catalog.entity.ModelFile;
 import ru.saschoolsport.catalog.entity.ModelPickupPoint;
 import ru.saschoolsport.catalog.entity.PickupPoint;
 import ru.saschoolsport.catalog.exception.UnresolvedReferenceException;
 import ru.saschoolsport.catalog.repository.CategoryRepository;
+import ru.saschoolsport.catalog.repository.ModelFileRepository;
 import ru.saschoolsport.catalog.repository.ModelPickupPointRepository;
 import ru.saschoolsport.catalog.repository.ModelRepository;
 import ru.saschoolsport.catalog.repository.PickupPointRepository;
@@ -29,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -43,7 +47,13 @@ class ModelServiceListTest {
     @Mock CategoryRepository categoryRepository;
     @Mock ModelPickupPointRepository modelPickupPointRepository;
     @Mock PickupPointRepository pickupPointRepository;
+    @Mock ModelFileRepository modelFileRepository;
     @InjectMocks ModelService service;
+
+    @BeforeEach
+    void emptyPhotos() {
+        lenient().when(modelFileRepository.findByModelIdIn(any())).thenReturn(List.of());
+    }
 
     @Test
     void getModels_passesFiltersToRepository() {
@@ -99,7 +109,36 @@ class ModelServiceListTest {
         String json = new ObjectMapper().writeValueAsString(GetModelsResponse.from(new PageImpl<>(List.of(model))));
 
         assertThat(json).contains("\"isAvailable\":false");
+        assertThat(json).contains("\"photoLink\":null");
         assertThat(json).contains(MODEL_ID.toString());
+    }
+
+    @Test
+    void getModels_includesTheFirstPhotoLink() throws Exception {
+        Category category = new Category();
+        category.setId(CATEGORY_ID);
+        category.setName("Лыжи");
+        Model model = new Model();
+        model.setId(MODEL_ID);
+        model.setName("Atomic Redster");
+        model.setBrand("Atomic");
+        model.setCategory(category);
+        model.setPricePerHour(new BigDecimal("350.00"));
+        model.setIsAvailable(true);
+        when(modelRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(model)));
+        ModelFile first = new ModelFile();
+        first.setModel(model);
+        first.setLinkFileId("https://s3.example/models/atomic.jpg");
+        ModelFile second = new ModelFile();
+        second.setModel(model);
+        second.setLinkFileId("https://s3.example/models/other.jpg");
+        when(modelFileRepository.findByModelIdIn(any())).thenReturn(List.of(first, second));
+
+        String json = new ObjectMapper().writeValueAsString(
+                service.getModels(1, 10, "name", "asc", null, null, null, null, null));
+
+        assertThat(json).contains("\"photoLink\":\"https://s3.example/models/atomic.jpg\"");
     }
 
     @Test

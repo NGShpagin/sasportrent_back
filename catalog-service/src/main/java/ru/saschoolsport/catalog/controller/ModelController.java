@@ -35,6 +35,11 @@ public class ModelController {
                 page, size, sortBy, sortDir, categoryIds, minPrice, maxPrice, available, pickupPointId));
     }
 
+    @GetMapping("/v1/models/{id}")
+    public ResponseEntity<ModelResponse> getModel(@PathVariable("id") UUID modelId) {
+        return ResponseEntity.ok(modelService.getModel(modelId));
+    }
+
     @PostMapping("/v1/models")
     public ResponseEntity<ModelResponse> createModel(@Valid @RequestBody ModelRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(modelService.createModel(request));

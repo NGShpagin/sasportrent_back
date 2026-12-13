@@ -11,6 +11,7 @@ import ru.saschoolsport.catalog.entity.ModelPickupPoint;
 import ru.saschoolsport.catalog.entity.PickupPoint;
 import ru.saschoolsport.catalog.exception.UnresolvedReferenceException;
 import ru.saschoolsport.catalog.repository.CategoryRepository;
+import ru.saschoolsport.catalog.repository.ModelFileRepository;
 import ru.saschoolsport.catalog.repository.ModelPickupPointRepository;
 import ru.saschoolsport.catalog.repository.ModelRepository;
 import ru.saschoolsport.catalog.repository.PickupPointRepository;
@@ -38,6 +39,7 @@ class ModelServiceAvailabilityTest {
     @Mock CategoryRepository categoryRepository;
     @Mock ModelPickupPointRepository modelPickupPointRepository;
     @Mock PickupPointRepository pickupPointRepository;
+    @Mock ModelFileRepository modelFileRepository;
     @InjectMocks ModelService service;
 
     @Test
