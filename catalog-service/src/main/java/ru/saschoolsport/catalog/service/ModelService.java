@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import ru.saschoolsport.catalog.repository.ModelSpecifications;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.saschoolsport.catalog.dto.CheckModelAvailability;
@@ -35,7 +36,6 @@ import java.util.stream.Collectors;
 public class ModelService {
 
     private static final Set<String> ALLOWED_SORT_PROPERTIES = Set.of("name");
-    private static final UUID UNUSED_CATEGORY = UUID.fromString("00000000-0000-0000-0000-000000000000");
 
     private final ModelRepository modelRepository;
     private final CategoryRepository categoryRepository;
@@ -77,22 +77,9 @@ public class ModelService {
         List<UUID> categories = categoryIds == null
                 ? List.of()
                 : categoryIds.stream().filter(Objects::nonNull).distinct().toList();
-        boolean filterCategories = !categories.isEmpty();
-        boolean filterAvailable = available != null;
-        boolean availableValue = Boolean.TRUE.equals(available);
-        boolean wantAvailableAtPoint = filterAvailable && pickupPointId != null && availableValue;
-        boolean wantUnavailableAtPoint = filterAvailable && pickupPointId != null && !availableValue;
         Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(sortBy)));
-        Page<Model> models = modelRepository.findActive(
-                filterCategories,
-                filterCategories ? categories : List.of(UNUSED_CATEGORY),
-                minPrice,
-                maxPrice,
-                filterAvailable,
-                availableValue,
-                wantAvailableAtPoint,
-                wantUnavailableAtPoint,
-                pickupPointId,
+        Page<Model> models = modelRepository.findAll(
+                ModelSpecifications.listed(categories, minPrice, maxPrice, available, pickupPointId),
                 pageable);
         return GetModelsResponse.from(models, availabilityAtPoint(models.getContent(), pickupPointId));
     }

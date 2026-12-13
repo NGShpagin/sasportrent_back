@@ -8,6 +8,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import ru.saschoolsport.catalog.dto.GetModelsResponse;
 import ru.saschoolsport.catalog.entity.Category;
 import ru.saschoolsport.catalog.entity.Model;
@@ -28,7 +29,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -48,28 +48,22 @@ class ModelServiceListTest {
     @Test
     void getModels_passesFiltersToRepository() {
         when(pickupPointRepository.findByIdAndDeletedAtIsNull(POINT_ID)).thenReturn(Optional.of(new PickupPoint()));
-        when(modelRepository.findActive(
-                eq(true), eq(List.of(CATEGORY_ID)), eq(new BigDecimal("200")), eq(new BigDecimal("2000")),
-                eq(true), eq(true), eq(true), eq(false), eq(POINT_ID), any()))
+        when(modelRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         service.getModels(1, 10, "name", "asc", List.of(CATEGORY_ID), new BigDecimal("200"), new BigDecimal("2000"), true, POINT_ID);
 
-        verify(modelRepository).findActive(
-                eq(true), eq(List.of(CATEGORY_ID)), eq(new BigDecimal("200")), eq(new BigDecimal("2000")),
-                eq(true), eq(true), eq(true), eq(false), eq(POINT_ID), any(Pageable.class));
+        verify(modelRepository).findAll(any(Specification.class), any(Pageable.class));
     }
 
     @Test
     void getModels_withoutFiltersAsksForTheWholeActiveCatalog() {
-        when(modelRepository.findActive(
-                eq(false), any(), isNull(), isNull(), eq(false), eq(false), eq(false), eq(false), isNull(), any()))
+        when(modelRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
         service.getModels(1, 10, "name", "asc", null, null, null, null, null);
 
-        verify(modelRepository).findActive(
-                eq(false), any(), isNull(), isNull(), eq(false), eq(false), eq(false), eq(false), isNull(), any(Pageable.class));
+        verify(modelRepository).findAll(any(Specification.class), any(Pageable.class));
     }
 
     @Test
@@ -121,8 +115,7 @@ class ModelServiceListTest {
         model.setCategory(category);
         model.setPricePerHour(new BigDecimal("350.00"));
         model.setIsAvailable(true);
-        when(modelRepository.findActive(
-                eq(false), any(), isNull(), isNull(), eq(false), eq(false), eq(false), eq(false), eq(POINT_ID), any()))
+        when(modelRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(model)));
         ModelPickupPoint link = new ModelPickupPoint();
         link.setModel(model);

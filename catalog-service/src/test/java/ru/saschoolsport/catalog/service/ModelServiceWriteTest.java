@@ -111,7 +111,7 @@ class ModelServiceWriteTest {
         service.deleteModel(MODEL_ID);
 
         assertThat(model.getDeletedAt()).isNotNull();
-        verify(modelRepository, never()).delete(any());
+        verify(modelRepository, never()).delete(any(Model.class));
     }
 
     private static ModelRequest request(String name, String price) {
