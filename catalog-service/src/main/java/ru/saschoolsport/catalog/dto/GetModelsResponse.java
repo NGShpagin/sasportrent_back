@@ -10,6 +10,7 @@ import ru.saschoolsport.catalog.entity.Model;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Getter
@@ -22,8 +23,14 @@ public class GetModelsResponse {
     private Pagination pagination;
 
     public static GetModelsResponse from(Page<Model> page) {
+        return from(page, null);
+    }
+
+    public static GetModelsResponse from(Page<Model> page, Map<UUID, Boolean> availabilityAtPoint) {
         return GetModelsResponse.builder()
-                .data(page.getContent().stream().map(ModelDto::fromEntity).toList())
+                .data(page.getContent().stream()
+                        .map(model -> ModelDto.fromEntity(model, availabilityAtPoint))
+                        .toList())
                 .pagination(Pagination.from(page))
                 .build();
     }
@@ -36,14 +43,19 @@ public class GetModelsResponse {
         private String brand;
         private CategoryDto category;
         private BigDecimal pricePerHour;
+        private Boolean isAvailable;
 
-        private static ModelDto fromEntity(Model model) {
+        private static ModelDto fromEntity(Model model, Map<UUID, Boolean> availabilityAtPoint) {
+            Boolean isAvailable = availabilityAtPoint == null
+                    ? model.getIsAvailable()
+                    : Boolean.TRUE.equals(availabilityAtPoint.get(model.getId()));
             return ModelDto.builder()
                     .id(model.getId())
                     .name(model.getName())
                     .brand(model.getBrand())
                     .category(CategoryDto.fromEntity(model.getCategory()))
                     .pricePerHour(model.getPricePerHour())
+                    .isAvailable(isAvailable)
                     .build();
         }
     }

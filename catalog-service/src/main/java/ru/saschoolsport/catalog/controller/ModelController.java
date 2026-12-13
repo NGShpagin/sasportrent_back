@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.*;
 import ru.saschoolsport.catalog.dto.*;
 import ru.saschoolsport.catalog.service.ModelService;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -23,8 +25,14 @@ public class ModelController {
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
             @RequestParam(value = "sort_by", defaultValue = "name") String sortBy,
-            @RequestParam(value = "sort_dir", defaultValue = "asc") String sortDir) {
-        return ResponseEntity.ok(GetModelsResponse.from(modelService.getModels(page, size, sortBy, sortDir)));
+            @RequestParam(value = "sort_dir", defaultValue = "asc") String sortDir,
+            @RequestParam(value = "category_id", required = false) List<UUID> categoryIds,
+            @RequestParam(value = "min_price", required = false) BigDecimal minPrice,
+            @RequestParam(value = "max_price", required = false) BigDecimal maxPrice,
+            @RequestParam(value = "is_available", required = false) Boolean available,
+            @RequestParam(value = "pickup_point_id", required = false) UUID pickupPointId) {
+        return ResponseEntity.ok(modelService.getModels(
+                page, size, sortBy, sortDir, categoryIds, minPrice, maxPrice, available, pickupPointId));
     }
 
     @PostMapping("/v1/models")

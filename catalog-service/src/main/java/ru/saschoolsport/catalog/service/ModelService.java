@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.saschoolsport.catalog.dto.CheckModelAvailability;
 import ru.saschoolsport.catalog.dto.GetModelsInfoInternalResponse;
+import ru.saschoolsport.catalog.dto.GetModelsResponse;
 import ru.saschoolsport.catalog.dto.ModelRequest;
 import ru.saschoolsport.catalog.dto.ModelResponse;
 import ru.saschoolsport.catalog.entity.Category;
@@ -22,6 +23,7 @@ import ru.saschoolsport.catalog.repository.ModelPickupPointRepository;
 import ru.saschoolsport.catalog.repository.ModelRepository;
 import ru.saschoolsport.catalog.repository.PickupPointRepository;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.*;
@@ -33,6 +35,7 @@ import java.util.stream.Collectors;
 public class ModelService {
 
     private static final Set<String> ALLOWED_SORT_PROPERTIES = Set.of("name");
+    private static final UUID UNUSED_CATEGORY = UUID.fromString("00000000-0000-0000-0000-000000000000");
 
     private final ModelRepository modelRepository;
     private final CategoryRepository categoryRepository;
@@ -40,18 +43,72 @@ public class ModelService {
     private final PickupPointRepository pickupPointRepository;
 
     @Transactional(readOnly = true)
-    public Page<Model> getModels(int page, int size, String sortBy, String sortDir) {
+    public GetModelsResponse getModels(
+            int page,
+            int size,
+            String sortBy,
+            String sortDir,
+            List<UUID> categoryIds,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Boolean available,
+            UUID pickupPointId) {
         if (page < 1) {
             throw new IllegalArgumentException("page must be >= 1 (1-indexed)");
         }
         if (size < 1 || size > 100) {
             throw new IllegalArgumentException("size must be between 1 and 100");
         }
+        if (minPrice != null && minPrice.signum() < 0) {
+            throw new IllegalArgumentException("min_price must be non-negative");
+        }
+        if (maxPrice != null && maxPrice.signum() < 0) {
+            throw new IllegalArgumentException("max_price must be non-negative");
+        }
+        if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
+            throw new IllegalArgumentException("min_price must not exceed max_price");
+        }
         Sort.Direction direction = Sort.Direction.fromOptionalString(sortDir)
                 .orElseThrow(() -> new IllegalArgumentException("sort_dir must be 'asc' or 'desc'"));
 
+        if (pickupPointId != null && pickupPointRepository.findByIdAndDeletedAtIsNull(pickupPointId).isEmpty()) {
+            throw new UnresolvedReferenceException("Pickup point not found");
+        }
+        List<UUID> categories = categoryIds == null
+                ? List.of()
+                : categoryIds.stream().filter(Objects::nonNull).distinct().toList();
+        boolean filterCategories = !categories.isEmpty();
         Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(sortBy)));
-        return modelRepository.findAllByDeletedAtIsNull(pageable);
+        Page<Model> models = modelRepository.findActive(
+                filterCategories,
+                filterCategories ? categories : List.of(UNUSED_CATEGORY),
+                minPrice,
+                maxPrice,
+                available,
+                pickupPointId,
+                pageable);
+        return GetModelsResponse.from(models, availabilityAtPoint(models.getContent(), pickupPointId));
+    }
+
+    private Map<UUID, Boolean> availabilityAtPoint(List<Model> models, UUID pickupPointId) {
+        if (pickupPointId == null) {
+            return null;
+        }
+        List<UUID> ids = models.stream().map(Model::getId).filter(Objects::nonNull).toList();
+        Map<UUID, ModelPickupPoint> links = ids.isEmpty()
+                ? Map.of()
+                : modelPickupPointRepository.findByModelIdsAndPickupPointId(ids, pickupPointId).stream()
+                .filter(link -> link.getModel() != null && link.getModel().getId() != null)
+                .collect(Collectors.toMap(link -> link.getModel().getId(), Function.identity(), (left, right) -> left));
+        Map<UUID, Boolean> availability = new HashMap<>();
+        for (Model model : models) {
+            ModelPickupPoint link = links.get(model.getId());
+            boolean atPoint = Boolean.TRUE.equals(model.getIsAvailable())
+                    && link != null
+                    && Boolean.TRUE.equals(link.getIsAvailable());
+            availability.put(model.getId(), atPoint);
+        }
+        return availability;
     }
 
     @Transactional
