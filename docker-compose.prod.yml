@@ -20,7 +20,7 @@ x-service: &service
     EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
     # register by IP: container hostnames are not resolvable from every other container
     EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
-    JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError}
+    JAVA_OPTS: ${JAVA_OPTS:--Xms128m -Xmx192m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError}
 
 x-healthcheck: &healthcheck-base
   interval: 10s
@@ -64,7 +64,7 @@ services:
     <<: *service
     build: { context: ., dockerfile: eureka-server/Dockerfile }
     image: ${IMAGE_PREFIX:-saschoolsport}/eureka-server:${IMAGE_TAG:-latest}
-    mem_limit: 512m
+    mem_limit: 384m
     healthcheck:
       <<: *healthcheck-base
       test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
@@ -74,7 +74,7 @@ services:
     <<: *service
     build: { context: ., dockerfile: user-service/Dockerfile }
     image: ${IMAGE_PREFIX:-saschoolsport}/user-service:${IMAGE_TAG:-latest}
-    mem_limit: 640m
+    mem_limit: 384m
     environment:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/saschoolsport?currentSchema=users
@@ -94,7 +94,7 @@ services:
     <<: *service
     build: { context: ., dockerfile: authz-service/Dockerfile }
     image: ${IMAGE_PREFIX:-saschoolsport}/authz-service:${IMAGE_TAG:-latest}
-    mem_limit: 640m
+    mem_limit: 384m
     environment:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/saschoolsport?currentSchema=authz
@@ -113,7 +113,7 @@ services:
     <<: *service
     build: { context: ., dockerfile: auth-service/Dockerfile }
     image: ${IMAGE_PREFIX:-saschoolsport}/auth-service:${IMAGE_TAG:-latest}
-    mem_limit: 640m
+    mem_limit: 384m
     environment:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/saschoolsport?currentSchema=auth
@@ -133,7 +133,7 @@ services:
     <<: *service
     build: { context: ., dockerfile: cart-service/Dockerfile }
     image: ${IMAGE_PREFIX:-saschoolsport}/cart-service:${IMAGE_TAG:-latest}
-    mem_limit: 640m
+    mem_limit: 384m
     environment:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/saschoolsport?currentSchema=cart
@@ -150,7 +150,7 @@ services:
     <<: *service
     build: { context: ., dockerfile: order-service/Dockerfile }
     image: ${IMAGE_PREFIX:-saschoolsport}/order-service:${IMAGE_TAG:-latest}
-    mem_limit: 640m
+    mem_limit: 384m
     environment:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/saschoolsport?currentSchema=orders
@@ -167,7 +167,7 @@ services:
     <<: *service
     build: { context: ., dockerfile: promocode-service/Dockerfile }
     image: ${IMAGE_PREFIX:-saschoolsport}/promocode-service:${IMAGE_TAG:-latest}
-    mem_limit: 512m
+    mem_limit: 384m
     environment:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/saschoolsport?currentSchema=promocodes
@@ -184,7 +184,7 @@ services:
     <<: *service
     build: { context: ., dockerfile: catalog-service/Dockerfile }
     image: ${IMAGE_PREFIX:-saschoolsport}/catalog-service:${IMAGE_TAG:-latest}
-    mem_limit: 512m
+    mem_limit: 384m
     environment:
       <<: *service-env
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/saschoolsport?currentSchema=catalog
@@ -202,7 +202,7 @@ services:
     <<: *service
     build: { context: ., dockerfile: api-gateway/Dockerfile }
     image: ${IMAGE_PREFIX:-saschoolsport}/api-gateway:${IMAGE_TAG:-latest}
-    mem_limit: 640m
+    mem_limit: 384m
     environment:
       <<: *service-env
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY in .env}
