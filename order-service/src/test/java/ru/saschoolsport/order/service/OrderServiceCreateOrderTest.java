@@ -101,6 +101,7 @@ class OrderServiceCreateOrderTest {
                 userServiceClient,
                 authzServiceClient,
                 new TransactionTemplate(transactions));
+        lenient().when(orderRepository.nextOrderNumber()).thenReturn(1L);
         lenient().when(catalogServiceClient.checkModelAvailability(any()))
                 .thenReturn(new CheckModelAvailabilityResponse(
                         List.of(new CheckModelAvailabilityResponse.AvailableModel(MODEL_ID)),
@@ -136,6 +137,7 @@ class OrderServiceCreateOrderTest {
         assertThat(saved.getUsedPoints()).isEqualTo(54);
         assertThat(saved.getAmountToPay()).isEqualByComparingTo("0.81");
         assertThat(saved.getPromocodeId()).isEqualTo(PROMO_ID);
+        assertThat(saved.getOrderNumber()).isEqualTo("P-00001");
         assertThat(saved.getOrderStatus()).isEqualTo(OrderStatus.RESERVED);
         assertThat(saved.getPlannedRentalDurationHours()).isEqualTo(3);
         assertThat(saved.getPickupPointId()).isEqualTo(PICKUP_ID);

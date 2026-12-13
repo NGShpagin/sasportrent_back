@@ -110,12 +110,12 @@ spring:
 
 eureka:
   instance:
-    lease-renewal-interval-in-seconds: 5
-    lease-expiration-duration-in-seconds: 15
+    lease-renewal-interval-in-seconds: 30
+    lease-expiration-duration-in-seconds: 90
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka/
-    registry-fetch-interval-seconds: 5
+    registry-fetch-interval-seconds: 30
 
 management:
   endpoints:
@@ -160,6 +160,9 @@ gateway:
 
       - methods: [GET, HEAD]
         paths: ["/api/v1/me/**"]
+
+      - methods: [PUT]
+        paths: ["/api/v1/me/profile"]
 
       - methods: [GET, HEAD]
         paths: ["/api/v1/users", "/api/v1/users/**"]

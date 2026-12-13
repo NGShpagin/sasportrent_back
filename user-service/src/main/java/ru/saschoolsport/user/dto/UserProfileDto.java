@@ -1,5 +1,6 @@
 package ru.saschoolsport.user.dto;
 
+import ru.saschoolsport.user.entity.Sex;
 import ru.saschoolsport.user.entity.User;
 import lombok.*;
 
@@ -17,6 +18,7 @@ public class UserProfileDto {
     private String lastName;
     private String middleName;
     private String email;
+    private Sex sex;
     private LocalDate birthDate;
     private Integer currentBalancePoints;
 
@@ -27,6 +29,7 @@ public class UserProfileDto {
                 .lastName(user.getLastName())
                 .middleName(user.getMiddleName())
                 .email(user.getEmail())
+                .sex(user.getSex())
                 .birthDate(user.getBirthDate())
                 .currentBalancePoints(user.getCurrentBalancePoints() == null ? 0 : user.getCurrentBalancePoints())
                 .build();

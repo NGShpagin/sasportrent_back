@@ -46,8 +46,33 @@ public class UserService {
     private final AuthzServiceClient authzServiceClient;
 
     @Transactional(readOnly = true)
+    public GetBalanceHistoryResponse getMyBalanceHistory(UUID userId, int page, int size) {
+        if (page < 1) {
+            throw new IllegalArgumentException("page must be >= 1 (1-indexed)");
+        }
+        if (size < 1 || size > 100) {
+            throw new IllegalArgumentException("size must be between 1 and 100");
+        }
+        findActiveUserById(userId);
+        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return GetBalanceHistoryResponse.from(balanceHistoryRepository.findAllByUser_Id(userId, pageable));
+    }
+
+    @Transactional(readOnly = true)
     public UserProfileDto getUserProfile(UUID userId) {
         return UserProfileDto.fromEntity(findActiveUserById(userId));
+    }
+
+    @Transactional
+    public UserProfileDto updateMyProfile(UUID userId, UpdateProfileRequest request) {
+        User user = findActiveUserById(userId);
+        user.setFirstName(request.getFirstName().trim());
+        user.setLastName(request.getLastName().trim());
+        String middleName = request.getMiddleName();
+        user.setMiddleName(middleName == null || middleName.isBlank() ? null : middleName.trim());
+        user.setSex(request.getSex());
+        user.setBirthDate(request.getBirthDate());
+        return UserProfileDto.fromEntity(userRepository.save(user));
     }
 
     @Transactional(readOnly = true)

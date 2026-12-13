@@ -122,8 +122,10 @@ class PermissionAuthorizationFilterTest {
     @Test
     void currentUserEndpointsOnlyNeedAuthentication() {
         assertRule(HttpMethod.GET, "/api/v1/me/profile", Kind.SKIP, null);
+        assertRule(HttpMethod.PUT, "/api/v1/me/profile", Kind.SKIP, null);
         assertRule(HttpMethod.GET, "/api/v1/me/permissions", Kind.SKIP, null);
         assertRule(HttpMethod.GET, "/api/me/profile", Kind.DENY, null);
+        assertRule(HttpMethod.GET, "/api/v1/me/balance/history", Kind.SKIP, null);
         assertRule(HttpMethod.GET, "/api/v1/me/orders", Kind.SKIP, null);
         assertRule(HttpMethod.HEAD, "/api/v1/me/orders", Kind.SKIP, null);
         assertRule(HttpMethod.POST, "/api/v1/me/orders", Kind.DENY, null);

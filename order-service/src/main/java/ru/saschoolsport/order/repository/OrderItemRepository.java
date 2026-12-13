@@ -11,5 +11,7 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, OrderItemI
 
     List<OrderItem> findAllByOrder_Id(UUID orderId);
 
+    List<OrderItem> findAllByOrder_IdIn(List<UUID> orderIds);
+
     void deleteAllByOrder_Id(UUID orderId);
 }

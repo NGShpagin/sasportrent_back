@@ -10,8 +10,10 @@ import ru.saschoolsport.order.dto.CreateOrderRequest;
 import ru.saschoolsport.order.dto.CreateOrderResponse;
 import ru.saschoolsport.order.dto.GetOrderByIdResponse;
 import ru.saschoolsport.order.dto.GetOrdersResponse;
+import ru.saschoolsport.order.entity.OrderStatus;
 import ru.saschoolsport.order.service.OrderService;
 
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -29,7 +31,7 @@ public class OrderController {
             @RequestParam(value = "size", defaultValue = "10") int size,
             @RequestParam(value = "sort_by", defaultValue = "updatedAt") String sortBy,
             @RequestParam(value = "sort_dir", defaultValue = "desc") String sortDir) {
-        return ResponseEntity.ok(GetOrdersResponse.from(orderService.getOrders(page, size, sortBy, sortDir)));
+        return ResponseEntity.ok(orderService.getOrders(page, size, sortBy, sortDir));
     }
 
     @PostMapping("/v1/orders")
@@ -65,9 +67,9 @@ public class OrderController {
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
             @RequestParam(value = "sort_by", defaultValue = "updatedAt") String sortBy,
-            @RequestParam(value = "sort_dir", defaultValue = "desc") String sortDir) {
-        return ResponseEntity.ok(GetOrdersResponse.from(
-                orderService.getMyOrders(userId, page, size, sortBy, sortDir)));
+            @RequestParam(value = "sort_dir", defaultValue = "desc") String sortDir,
+            @RequestParam(value = "status", required = false) List<OrderStatus> statuses) {
+        return ResponseEntity.ok(orderService.getMyOrders(userId, page, size, sortBy, sortDir, statuses));
     }
 
     @GetMapping("/v1/orders/{orderId}")

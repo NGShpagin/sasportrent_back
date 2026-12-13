@@ -61,13 +61,18 @@ public class OrderService {
     private static final String RETURN_ORDER = "order-service.orders.return";
 
     @Transactional(readOnly = true)
-    public Page<Order> getOrders(int page, int size, String sortBy, String sortDir) {
-        return orderRepository.findAll(pageable(page, size, sortBy, sortDir));
+    public GetOrdersResponse getOrders(int page, int size, String sortBy, String sortDir) {
+        return toListResponse(orderRepository.findAll(pageable(page, size, sortBy, sortDir)));
     }
 
     @Transactional(readOnly = true)
-    public Page<Order> getMyOrders(UUID userId, int page, int size, String sortBy, String sortDir) {
-        return orderRepository.findAllByUserId(userId, pageable(page, size, sortBy, sortDir));
+    public GetOrdersResponse getMyOrders(UUID userId, int page, int size, String sortBy, String sortDir,
+                                         List<OrderStatus> statuses) {
+        Pageable pageable = pageable(page, size, sortBy, sortDir);
+        if (statuses == null || statuses.isEmpty()) {
+            return toListResponse(orderRepository.findAllByUserId(userId, pageable));
+        }
+        return toListResponse(orderRepository.findAllByUserIdAndOrderStatusIn(userId, statuses, pageable));
     }
 
     @Transactional
@@ -321,7 +326,7 @@ public class OrderService {
         }
         Order order = new Order();
         order.setId(orderId);
-        order.setOrderNumber("P-" + orderId.toString().replace("-", "").substring(0, 8));
+        order.setOrderNumber(nextOrderNumber());
         order.setUserId(userId);
         order.setCustomerName(request.getCustomer().getName().trim());
         order.setCustomerPhone(request.getCustomer().getPhone().trim());
@@ -471,6 +476,31 @@ public class OrderService {
             GetModelsInfoInternalResponse.ModelDto model) {
     }
 
+    private String nextOrderNumber() {
+        return "P-" + String.format("%05d", orderRepository.nextOrderNumber());
+    }
+
+    private GetOrdersResponse toListResponse(Page<Order> page) {
+        List<UUID> ids = page.getContent().stream().map(Order::getId).toList();
+        Map<UUID, List<GetOrderByIdResponse.OrderItemDto>> items = ids.isEmpty()
+                ? Map.of()
+                : orderItemRepository.findAllByOrder_IdIn(ids).stream()
+                        .collect(Collectors.groupingBy(
+                                item -> item.getOrder().getId(),
+                                Collectors.mapping(this::toItemDto, Collectors.toList())));
+        return GetOrdersResponse.from(page, items);
+    }
+
+    private GetOrderByIdResponse.OrderItemDto toItemDto(OrderItem item) {
+        return GetOrderByIdResponse.OrderItemDto.builder()
+                .catalogModelItemId(item.getCatalogModelId())
+                .plannedQuantity(item.getPlannedQuantity())
+                .issuedQuantity(item.getIssuedQuantity() == null ? 0 : item.getIssuedQuantity())
+                .returnedQuantity(item.getReturnedQuantity() == null ? 0 : item.getReturnedQuantity())
+                .itemInclude(toCatalogItem(item.getItemInclude()))
+                .build();
+    }
+
     @Transactional(readOnly = true)
     public GetOrderByIdResponse getOrderById(UUID orderId, UUID userId) {
         Order order = orderRepository.findById(orderId)
@@ -478,17 +508,9 @@ public class OrderService {
         if (!userId.equals(order.getUserId()) && !canReadAnyOrder(userId)) {
             throw new ForbiddenException("Order belongs to another user");
         }
-        List<OrderItem> orderItems = orderItemRepository.findAllByOrder_Id(orderId);
-
-        List<GetOrderByIdResponse.OrderItemDto> items = orderItems.stream().map(item ->
-                GetOrderByIdResponse.OrderItemDto.builder()
-                        .catalogModelItemId(item.getCatalogModelId())
-                        .plannedQuantity(item.getPlannedQuantity())
-                        .issuedQuantity(item.getIssuedQuantity() == null ? 0 : item.getIssuedQuantity())
-                        .returnedQuantity(item.getReturnedQuantity() == null ? 0 : item.getReturnedQuantity())
-                        .itemInclude(toCatalogItem(item.getItemInclude()))
-                        .build()
-        ).toList();
+        List<GetOrderByIdResponse.OrderItemDto> items = orderItemRepository.findAllByOrder_Id(orderId).stream()
+                .map(this::toItemDto)
+                .toList();
 
         return GetOrderByIdResponse.builder()
                 .orderId(order.getOrderNumber())

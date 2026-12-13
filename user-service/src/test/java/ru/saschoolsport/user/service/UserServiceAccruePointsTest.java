@@ -12,6 +12,8 @@ import ru.saschoolsport.user.client.CartServiceClient;
 import ru.saschoolsport.user.dto.AccruePointsRequest;
 import ru.saschoolsport.user.dto.AccruePointsResponse;
 import ru.saschoolsport.user.dto.RegisterRequest;
+import ru.saschoolsport.user.dto.UpdateProfileRequest;
+import ru.saschoolsport.user.dto.UserProfileDto;
 import ru.saschoolsport.user.entity.BalanceHistory;
 import ru.saschoolsport.user.entity.BalanceTransactionType;
 import ru.saschoolsport.user.entity.Sex;
@@ -20,6 +22,7 @@ import ru.saschoolsport.user.repository.BalanceHistoryRepository;
 import ru.saschoolsport.user.repository.UserRepository;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -47,6 +50,34 @@ class UserServiceAccruePointsTest {
     void setUp() {
         service = new UserService(
                 userRepository, balanceHistoryRepository, passwordEncoder, cartServiceClient, authzServiceClient);
+    }
+
+    @Test
+    void updateMyProfile_savesNameSexAndBirthDate() {
+        User user = new User();
+        user.setId(USER_ID);
+        user.setEmail("ann@example.com");
+        user.setSex(Sex.male);
+        user.setCurrentBalancePoints(4);
+        when(userRepository.findByIdAndDeletedAtIsNull(USER_ID)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+
+        UpdateProfileRequest request = new UpdateProfileRequest();
+        request.setFirstName("Анна");
+        request.setLastName("Ли");
+        request.setMiddleName("  ");
+        request.setSex(Sex.female);
+        request.setBirthDate(LocalDate.of(1992, 3, 4));
+
+        UserProfileDto profile = service.updateMyProfile(USER_ID, request);
+
+        assertThat(user.getFirstName()).isEqualTo("Анна");
+        assertThat(user.getLastName()).isEqualTo("Ли");
+        assertThat(user.getMiddleName()).isNull();
+        assertThat(user.getSex()).isEqualTo(Sex.female);
+        assertThat(user.getBirthDate()).isEqualTo(LocalDate.of(1992, 3, 4));
+        assertThat(profile.getSex()).isEqualTo(Sex.female);
+        assertThat(profile.getEmail()).isEqualTo("ann@example.com");
     }
 
     @Test

@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
@@ -17,8 +19,10 @@ import ru.saschoolsport.order.client.CatalogServiceClient;
 import ru.saschoolsport.order.client.PromocodeServiceClient;
 import ru.saschoolsport.order.client.UserServiceClient;
 import ru.saschoolsport.order.dto.GetOrderByIdResponse;
+import ru.saschoolsport.order.dto.GetOrdersResponse;
 import ru.saschoolsport.order.dto.PermissionCheckResponse;
 import ru.saschoolsport.order.entity.Order;
+import ru.saschoolsport.order.entity.OrderStatus;
 import ru.saschoolsport.order.exception.ForbiddenException;
 import ru.saschoolsport.order.repository.OrderItemRepository;
 import ru.saschoolsport.order.repository.OrderRepository;
@@ -29,6 +33,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -110,6 +116,28 @@ class OrderServiceGetOrderTest {
                 .isInstanceOf(ForbiddenException.class)
                 .hasMessage("Order belongs to another user");
         verify(orderItemRepository, never()).findAllByOrder_Id(ORDER_ID);
+    }
+
+    @Test
+    void getMyOrders_keepsOnlyTheRequestedStatuses() {
+        List<OrderStatus> active = List.of(OrderStatus.RESERVED, OrderStatus.ISSUED, OrderStatus.OVERDUE);
+        when(orderRepository.findAllByUserIdAndOrderStatusIn(eq(OWNER_ID), eq(active), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        GetOrdersResponse response = service.getMyOrders(OWNER_ID, 1, 20, "createdAt", "desc", active);
+
+        assertThat(response.getData()).isEmpty();
+        verify(orderRepository, never()).findAllByUserId(any(), any());
+    }
+
+    @Test
+    void getMyOrders_withoutStatusesReturnsEveryOrderOfTheUser() {
+        when(orderRepository.findAllByUserId(eq(OWNER_ID), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        service.getMyOrders(OWNER_ID, 1, 20, "createdAt", "desc", List.of());
+
+        verify(orderRepository, never()).findAllByUserIdAndOrderStatusIn(any(), any(), any());
     }
 
     @Test

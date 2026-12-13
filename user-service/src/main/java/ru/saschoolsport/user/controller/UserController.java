@@ -50,17 +50,33 @@ public class UserController {
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
+    @GetMapping("/v1/me/balance/history")
+    public ResponseEntity<GetBalanceHistoryResponse> balanceHistory(
+            @RequestHeader(value = "X-User-Id") String requestUserId,
+            @RequestParam(value = "page", defaultValue = "1") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size) {
+        return ResponseEntity.ok(userService.getMyBalanceHistory(userId(requestUserId), page, size));
+    }
+
     @GetMapping("/v1/me/profile")
     public ResponseEntity<UserProfileDto> profile(
             @RequestHeader(value = "X-User-Id") String requestUserId) {
+        return ResponseEntity.ok(userService.getUserProfile(userId(requestUserId)));
+    }
 
+    @PutMapping("/v1/me/profile")
+    public ResponseEntity<UserProfileDto> updateProfile(
+            @RequestHeader(value = "X-User-Id") String requestUserId,
+            @Valid @RequestBody UpdateProfileRequest request) {
+        return ResponseEntity.ok(userService.updateMyProfile(userId(requestUserId), request));
+    }
+
+    private static UUID userId(String requestUserId) {
         if (requestUserId == null || requestUserId.isBlank()) {
             throw new IllegalArgumentException("Missing or empty X-User-Id header");
         }
-
         try {
-            UUID userId = UUID.fromString(requestUserId);
-            return ResponseEntity.ok(userService.getUserProfile(userId));
+            return UUID.fromString(requestUserId);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Invalid X-User-Id format: " + requestUserId);
         }
