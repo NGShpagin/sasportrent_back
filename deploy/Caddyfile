@@ -1,4 +1,5 @@
-# Public entry point: TLS termination + reverse proxy to the gateway (the only exposed service).
+# Public entry point: TLS termination. /api goes to the gateway; everything else is the SPA
+# (service "web" from the frontend compose project, on network saschoolsport_backend).
 # DOMAIN comes from .env; "localhost" gives a local self-signed certificate for a dry run.
 {$DOMAIN:localhost} {
 	# Postman (PostmanRuntime) aborts the handshake when the server selects
@@ -20,5 +21,11 @@
 		-Server
 	}
 
-	reverse_proxy api-gateway:8080
+	handle /api/* {
+		reverse_proxy api-gateway:8080
+	}
+
+	handle {
+		reverse_proxy web:80
+	}
 }

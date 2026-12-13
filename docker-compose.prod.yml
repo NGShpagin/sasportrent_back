@@ -1,5 +1,7 @@
 # Full stack for a server (VPS):  databases + Eureka + services + gateway + Caddy (HTTPS).
 # Only Caddy publishes ports (80/443); everything else lives on the internal network.
+# The SPA is not part of this file. The frontend repo runs its own compose project and
+# joins the fixed network below as service "web" (Caddy proxies to web:80).
 #
 #   cp .env.example .env   # fill in ALL values (incl. DOMAIN for HTTPS)
 #   docker compose -f docker-compose.prod.yml up -d --build
@@ -235,6 +237,7 @@ services:
 
 networks:
   backend:
+    name: saschoolsport_backend
 
 volumes:
   db-data:
