@@ -41,6 +41,7 @@ public class UpdateUserCartResponse {
         private String name;
         private Integer quantity;
         private Float price;
+        private UUID categoryId;
 
         public static CartItemDto fromEntity(
                 CartItem item,
@@ -54,6 +55,7 @@ public class UpdateUserCartResponse {
                     .name(model == null ? null : model.getItemName())
                     .quantity(item.getQuantity())
                     .price(price)
+                    .categoryId(model == null ? null : model.getCategoryId())
                     .build();
         }
     }
