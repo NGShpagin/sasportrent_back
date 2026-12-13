@@ -78,13 +78,20 @@ public class ModelService {
                 ? List.of()
                 : categoryIds.stream().filter(Objects::nonNull).distinct().toList();
         boolean filterCategories = !categories.isEmpty();
+        boolean filterAvailable = available != null;
+        boolean availableValue = Boolean.TRUE.equals(available);
+        boolean wantAvailableAtPoint = filterAvailable && pickupPointId != null && availableValue;
+        boolean wantUnavailableAtPoint = filterAvailable && pickupPointId != null && !availableValue;
         Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(sortBy)));
         Page<Model> models = modelRepository.findActive(
                 filterCategories,
                 filterCategories ? categories : List.of(UNUSED_CATEGORY),
                 minPrice,
                 maxPrice,
-                available,
+                filterAvailable,
+                availableValue,
+                wantAvailableAtPoint,
+                wantUnavailableAtPoint,
                 pickupPointId,
                 pageable);
         return GetModelsResponse.from(models, availabilityAtPoint(models.getContent(), pickupPointId));

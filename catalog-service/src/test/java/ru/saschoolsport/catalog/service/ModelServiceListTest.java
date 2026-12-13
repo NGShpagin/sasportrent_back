@@ -48,23 +48,28 @@ class ModelServiceListTest {
     @Test
     void getModels_passesFiltersToRepository() {
         when(pickupPointRepository.findByIdAndDeletedAtIsNull(POINT_ID)).thenReturn(Optional.of(new PickupPoint()));
-        when(modelRepository.findActive(eq(true), eq(List.of(CATEGORY_ID)), eq(new BigDecimal("200")), eq(new BigDecimal("2000")), eq(true), eq(POINT_ID), any()))
+        when(modelRepository.findActive(
+                eq(true), eq(List.of(CATEGORY_ID)), eq(new BigDecimal("200")), eq(new BigDecimal("2000")),
+                eq(true), eq(true), eq(true), eq(false), eq(POINT_ID), any()))
                 .thenReturn(new PageImpl<>(List.of()));
 
         service.getModels(1, 10, "name", "asc", List.of(CATEGORY_ID), new BigDecimal("200"), new BigDecimal("2000"), true, POINT_ID);
 
         verify(modelRepository).findActive(
-                eq(true), eq(List.of(CATEGORY_ID)), eq(new BigDecimal("200")), eq(new BigDecimal("2000")), eq(true), eq(POINT_ID), any(Pageable.class));
+                eq(true), eq(List.of(CATEGORY_ID)), eq(new BigDecimal("200")), eq(new BigDecimal("2000")),
+                eq(true), eq(true), eq(true), eq(false), eq(POINT_ID), any(Pageable.class));
     }
 
     @Test
     void getModels_withoutFiltersAsksForTheWholeActiveCatalog() {
-        when(modelRepository.findActive(eq(false), any(), isNull(), isNull(), isNull(), isNull(), any()))
+        when(modelRepository.findActive(
+                eq(false), any(), isNull(), isNull(), eq(false), eq(false), eq(false), eq(false), isNull(), any()))
                 .thenReturn(new PageImpl<>(List.of()));
 
         service.getModels(1, 10, "name", "asc", null, null, null, null, null);
 
-        verify(modelRepository).findActive(eq(false), any(), isNull(), isNull(), isNull(), isNull(), any(Pageable.class));
+        verify(modelRepository).findActive(
+                eq(false), any(), isNull(), isNull(), eq(false), eq(false), eq(false), eq(false), isNull(), any(Pageable.class));
     }
 
     @Test
@@ -116,7 +121,8 @@ class ModelServiceListTest {
         model.setCategory(category);
         model.setPricePerHour(new BigDecimal("350.00"));
         model.setIsAvailable(true);
-        when(modelRepository.findActive(eq(false), any(), isNull(), isNull(), isNull(), eq(POINT_ID), any()))
+        when(modelRepository.findActive(
+                eq(false), any(), isNull(), isNull(), eq(false), eq(false), eq(false), eq(false), eq(POINT_ID), any()))
                 .thenReturn(new PageImpl<>(List.of(model)));
         ModelPickupPoint link = new ModelPickupPoint();
         link.setModel(model);
