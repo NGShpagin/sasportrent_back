@@ -33,6 +33,7 @@ import java.util.UUID;
 public class UserService {
 
     private static final String DEFAULT_USER_ROLE = "ROLE_USER";
+    private static final int WELCOME_BONUS_POINTS = 300;
 
     private static final Set<String> ALLOWED_SORT_PROPERTIES = Set.of(
             "email", "firstName", "lastName", "middleName", "createdAt", "updatedAt"
@@ -127,8 +128,11 @@ public class UserService {
         user.setEmail(request.getEmail());
         user.setSex(request.getSex());
         user.setBirthDate(request.getBirthDate());
+        user.setCurrentBalancePoints(WELCOME_BONUS_POINTS);
 
         User savedUser = userRepository.save(user);
+        balanceHistoryRepository.save(history(
+                savedUser, null, WELCOME_BONUS_POINTS, BalanceTransactionType.CREDIT, WELCOME_BONUS_POINTS));
         cartServiceClient.createUserCart(new InternalCreateUserCartRequest(savedUser.getId()));
         authzServiceClient.assignRoleByCode(DEFAULT_USER_ROLE, savedUser.getId());
         return savedUser;

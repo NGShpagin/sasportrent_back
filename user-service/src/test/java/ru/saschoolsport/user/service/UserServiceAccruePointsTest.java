@@ -11,8 +11,10 @@ import ru.saschoolsport.user.client.AuthzServiceClient;
 import ru.saschoolsport.user.client.CartServiceClient;
 import ru.saschoolsport.user.dto.AccruePointsRequest;
 import ru.saschoolsport.user.dto.AccruePointsResponse;
+import ru.saschoolsport.user.dto.RegisterRequest;
 import ru.saschoolsport.user.entity.BalanceHistory;
 import ru.saschoolsport.user.entity.BalanceTransactionType;
+import ru.saschoolsport.user.entity.Sex;
 import ru.saschoolsport.user.entity.User;
 import ru.saschoolsport.user.repository.BalanceHistoryRepository;
 import ru.saschoolsport.user.repository.UserRepository;
@@ -22,6 +24,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -63,6 +66,34 @@ class UserServiceAccruePointsTest {
         assertThat(history.getValue().getType()).isEqualTo(BalanceTransactionType.CREDIT);
         assertThat(history.getValue().getOrderId()).isEqualTo(ORDER_ID);
         assertThat(history.getValue().getBalanceAfter()).isEqualTo(16);
+    }
+
+    @Test
+    void createUser_creditsWelcomeBonusAndRecordsIt() {
+        RegisterRequest request = new RegisterRequest();
+        request.setEmail("new@example.com");
+        request.setPassword("Secret1@");
+        request.setFirstName("Ann");
+        request.setLastName("Lee");
+        request.setSex(Sex.female);
+        when(userRepository.existsByEmailAndDeletedAtIsNull("new@example.com")).thenReturn(false);
+        when(passwordEncoder.encode("Secret1@")).thenReturn("hash");
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
+            User user = invocation.getArgument(0);
+            user.setId(USER_ID);
+            return user;
+        });
+
+        User saved = service.createUser(request);
+
+        assertThat(saved.getCurrentBalancePoints()).isEqualTo(300);
+        ArgumentCaptor<BalanceHistory> history = ArgumentCaptor.forClass(BalanceHistory.class);
+        verify(balanceHistoryRepository).save(history.capture());
+        assertThat(history.getValue().getUser()).isSameAs(saved);
+        assertThat(history.getValue().getChangeBalancePoints()).isEqualTo(300);
+        assertThat(history.getValue().getType()).isEqualTo(BalanceTransactionType.CREDIT);
+        assertThat(history.getValue().getOrderId()).isNull();
+        assertThat(history.getValue().getBalanceAfter()).isEqualTo(300);
     }
 
     @Test
