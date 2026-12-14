@@ -7,21 +7,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.SimpleTransactionStatus;
-import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.data.domain.Sort;
+import ru.saschoolsport.contracts.authz.PermissionCheck;
+import ru.saschoolsport.contracts.catalog.GetModelsInfo;
 import ru.saschoolsport.order.client.AuthzServiceClient;
-import ru.saschoolsport.order.client.CartServiceClient;
 import ru.saschoolsport.order.client.CatalogServiceClient;
-import ru.saschoolsport.order.client.PromocodeServiceClient;
-import ru.saschoolsport.order.client.UserServiceClient;
-import ru.saschoolsport.order.dto.GetModelsInfoInternalResponse;
-import ru.saschoolsport.order.dto.GetOrderByIdResponse;
-import ru.saschoolsport.order.dto.GetOrdersResponse;
-import ru.saschoolsport.order.dto.PermissionCheckResponse;
+import ru.saschoolsport.order.dto.GetOrderById;
+import ru.saschoolsport.order.dto.GetOrders;
 import ru.saschoolsport.order.entity.Order;
 import ru.saschoolsport.order.entity.OrderItem;
 import ru.saschoolsport.order.entity.OrderStatus;
@@ -52,38 +46,16 @@ class OrderServiceGetOrderTest {
 
     @Mock OrderRepository orderRepository;
     @Mock OrderItemRepository orderItemRepository;
-    @Mock CartServiceClient cartServiceClient;
     @Mock CatalogServiceClient catalogServiceClient;
-    @Mock PromocodeServiceClient promocodeServiceClient;
-    @Mock UserServiceClient userServiceClient;
     @Mock AuthzServiceClient authzServiceClient;
 
-    OrderService service;
+    OrderQueryService service;
 
     @BeforeEach
     void setUp() {
-        service = new OrderService(
-                orderRepository,
-                orderItemRepository,
-                cartServiceClient,
-                catalogServiceClient,
-                promocodeServiceClient,
-                userServiceClient,
-                authzServiceClient,
-                new TransactionTemplate(new PlatformTransactionManager() {
-                    @Override
-                    public TransactionStatus getTransaction(TransactionDefinition definition) {
-                        return new SimpleTransactionStatus();
-                    }
-
-                    @Override
-                    public void commit(TransactionStatus status) {
-                    }
-
-                    @Override
-                    public void rollback(TransactionStatus status) {
-                    }
-                }));
+        service = new OrderQueryService(
+                orderRepository, orderItemRepository,
+                catalogServiceClient, authzServiceClient);
     }
 
     @Test
@@ -91,9 +63,9 @@ class OrderServiceGetOrderTest {
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order(OWNER_ID)));
         when(orderItemRepository.findAllByOrder_Id(ORDER_ID)).thenReturn(List.of());
 
-        GetOrderByIdResponse response = service.getOrderById(ORDER_ID, OWNER_ID);
+        GetOrderById.Response response = service.getOrderById(ORDER_ID, OWNER_ID);
 
-        assertThat(response.getUserId()).isEqualTo(OWNER_ID);
+        assertThat(response.userId()).isEqualTo(OWNER_ID);
         verifyNoInteractions(authzServiceClient);
     }
 
@@ -102,18 +74,18 @@ class OrderServiceGetOrderTest {
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order(OWNER_ID)));
         when(orderItemRepository.findAllByOrder_Id(ORDER_ID)).thenReturn(List.of());
         when(authzServiceClient.hasPermission(OTHER_ID, "order-service.orders.read"))
-                .thenReturn(new PermissionCheckResponse(true));
+                .thenReturn(new PermissionCheck.Response(true));
 
-        GetOrderByIdResponse response = service.getOrderById(ORDER_ID, OTHER_ID);
+        GetOrderById.Response response = service.getOrderById(ORDER_ID, OTHER_ID);
 
-        assertThat(response.getUserId()).isEqualTo(OWNER_ID);
+        assertThat(response.userId()).isEqualTo(OWNER_ID);
     }
 
     @Test
     void getOrderById_rejectsAnotherUsersOrder() {
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order(OWNER_ID)));
         when(authzServiceClient.hasPermission(OTHER_ID, "order-service.orders.read"))
-                .thenReturn(new PermissionCheckResponse(false));
+                .thenReturn(new PermissionCheck.Response(false));
 
         assertThatThrownBy(() -> service.getOrderById(ORDER_ID, OTHER_ID))
                 .isInstanceOf(ForbiddenException.class)
@@ -122,14 +94,39 @@ class OrderServiceGetOrderTest {
     }
 
     @Test
+    void searchesByFullNumberBeforePagination() {
+        var page = PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        var numbers = java.util.Set.of("P-00123");
+        when(orderRepository.findByOrderNumberIn(numbers, page)).thenReturn(new PageImpl<>(List.of()));
+        var response = service.getOrders(new GetOrders.Request(1, 1, "createdAt", "desc", " p-00123 "));
+        assertThat(response.data()).isEmpty();
+        verify(orderRepository).findByOrderNumberIn(numbers, page);
+        verify(orderRepository, never()).findAll(any(Pageable.class));
+    }
+
+    @Test
+    void listsUseIdAsTieBreakerInTheRequestedDirection() {
+        var byCreation = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        var byUpdate = PageRequest.of(1, 10, Sort.by(Sort.Direction.ASC, "updatedAt", "id"));
+        when(orderRepository.findAllByUserId(OWNER_ID, byCreation)).thenReturn(new PageImpl<>(List.of()));
+        when(orderRepository.findAll(byUpdate)).thenReturn(new PageImpl<>(List.of()));
+
+        service.getMyOrders(OWNER_ID, new GetOrders.Request(1, 20, "created_at", "desc"), null);
+        service.getOrders(new GetOrders.Request(2, 10, null, "asc"));
+
+        verify(orderRepository).findAllByUserId(OWNER_ID, byCreation);
+        verify(orderRepository).findAll(byUpdate);
+    }
+
+    @Test
     void getMyOrders_keepsOnlyTheRequestedStatuses() {
         List<OrderStatus> active = List.of(OrderStatus.RESERVED, OrderStatus.ISSUED, OrderStatus.OVERDUE);
         when(orderRepository.findAllByUserIdAndOrderStatusIn(eq(OWNER_ID), eq(active), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
-        GetOrdersResponse response = service.getMyOrders(OWNER_ID, 1, 20, "createdAt", "desc", active);
+        GetOrders.Response response = service.getMyOrders(OWNER_ID, new GetOrders.Request(1, 20, "createdAt", "desc"), active);
 
-        assertThat(response.getData()).isEmpty();
+        assertThat(response.data()).isEmpty();
         verify(orderRepository, never()).findAllByUserId(any(), any());
     }
 
@@ -138,7 +135,7 @@ class OrderServiceGetOrderTest {
         when(orderRepository.findAllByUserId(eq(OWNER_ID), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
-        service.getMyOrders(OWNER_ID, 1, 20, "createdAt", "desc", List.of());
+        service.getMyOrders(OWNER_ID, new GetOrders.Request(1, 20, "createdAt", "desc"), List.of());
 
         verify(orderRepository, never()).findAllByUserIdAndOrderStatusIn(any(), any(), any());
     }
@@ -152,16 +149,16 @@ class OrderServiceGetOrderTest {
         item.setItemInclude(Map.of("itemName", "Bauer Supreme M5"));
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order(OWNER_ID)));
         when(orderItemRepository.findAllByOrder_Id(ORDER_ID)).thenReturn(List.of(item));
-        when(catalogServiceClient.getModelsInfo(any())).thenReturn(GetModelsInfoInternalResponse.builder()
-                .models(List.of(GetModelsInfoInternalResponse.ModelDto.builder()
+        when(catalogServiceClient.getModelsInfo(any())).thenReturn(GetModelsInfo.Response.builder()
+                .models(List.of(GetModelsInfo.Response.ModelDto.builder()
                         .id(modelId)
                         .imageLink("https://s3.example/models/bauer.jpg")
                         .build()))
                 .build());
 
-        GetOrderByIdResponse response = service.getOrderById(ORDER_ID, OWNER_ID);
+        GetOrderById.Response response = service.getOrderById(ORDER_ID, OWNER_ID);
 
-        assertThat(response.getItems().get(0).getItemInclude().getImageLink())
+        assertThat(response.items().get(0).itemInclude().imageLink())
                 .isEqualTo("https://s3.example/models/bauer.jpg");
         verify(catalogServiceClient).getModelsInfo(any());
     }
@@ -178,9 +175,9 @@ class OrderServiceGetOrderTest {
         when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order(OWNER_ID)));
         when(orderItemRepository.findAllByOrder_Id(ORDER_ID)).thenReturn(List.of(item));
 
-        GetOrderByIdResponse response = service.getOrderById(ORDER_ID, OWNER_ID);
+        GetOrderById.Response response = service.getOrderById(ORDER_ID, OWNER_ID);
 
-        assertThat(response.getItems().get(0).getItemInclude().getImageLink())
+        assertThat(response.items().get(0).itemInclude().imageLink())
                 .isEqualTo("https://s3.example/models/stored.jpg");
         verify(catalogServiceClient, never()).getModelsInfo(any());
     }

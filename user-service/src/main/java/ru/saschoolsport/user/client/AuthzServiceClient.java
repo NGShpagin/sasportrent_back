@@ -3,7 +3,7 @@ package ru.saschoolsport.user.client;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
-import ru.saschoolsport.user.config.InternalApiKeyFeignConfig;
+import ru.saschoolsport.web.InternalApiKeyFeignConfig;
 
 import java.util.UUID;
 

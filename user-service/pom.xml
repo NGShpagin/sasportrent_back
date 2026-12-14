@@ -10,6 +10,16 @@
     <artifactId>user-service</artifactId>
 
     <dependencies>
+        <dependency>
+            <groupId>ru.saschoolsport</groupId>
+            <artifactId>service-contracts</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ru.saschoolsport</groupId>
+            <artifactId>common-web</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Core Spring Boot -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

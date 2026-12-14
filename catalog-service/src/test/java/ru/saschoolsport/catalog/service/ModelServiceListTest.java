@@ -10,7 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import ru.saschoolsport.catalog.dto.GetModelsResponse;
+import ru.saschoolsport.catalog.dto.GetModels;
 import ru.saschoolsport.catalog.entity.Category;
 import ru.saschoolsport.catalog.entity.Model;
 import ru.saschoolsport.catalog.entity.ModelFile;
@@ -61,7 +61,8 @@ class ModelServiceListTest {
         when(modelRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
-        service.getModels(1, 10, "name", "asc", List.of(CATEGORY_ID), new BigDecimal("200"), new BigDecimal("2000"), true, POINT_ID);
+        service.getModels(new GetModels.Request(
+                1, 10, "name", "asc", List.of(CATEGORY_ID), new BigDecimal("200"), new BigDecimal("2000"), true, POINT_ID));
 
         verify(modelRepository).findAll(any(Specification.class), any(Pageable.class));
     }
@@ -71,7 +72,7 @@ class ModelServiceListTest {
         when(modelRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of()));
 
-        service.getModels(1, 10, "name", "asc", null, null, null, null, null);
+        service.getModels(new GetModels.Request(1, 10, "name", "asc", null, null, null, null, null));
 
         verify(modelRepository).findAll(any(Specification.class), any(Pageable.class));
     }
@@ -80,15 +81,15 @@ class ModelServiceListTest {
     void getModels_missingPickupPointIsUnresolved() {
         when(pickupPointRepository.findByIdAndDeletedAtIsNull(POINT_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.getModels(1, 10, "name", "asc", null, null, null, null, POINT_ID))
+        assertThatThrownBy(() -> service.getModels(new GetModels.Request(1, 10, "name", "asc", null, null, null, null, POINT_ID)))
                 .isInstanceOf(UnresolvedReferenceException.class)
                 .hasMessage("Pickup point not found");
     }
 
     @Test
     void getModels_rejectsInvertedPriceRange() {
-        assertThatThrownBy(() -> service.getModels(
-                1, 10, "name", "asc", null, new BigDecimal("500"), new BigDecimal("100"), null, null))
+        assertThatThrownBy(() -> service.getModels(new GetModels.Request(
+                1, 10, "name", "asc", null, new BigDecimal("500"), new BigDecimal("100"), null, null)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("min_price must not exceed max_price");
     }
@@ -106,7 +107,7 @@ class ModelServiceListTest {
         model.setPricePerHour(new BigDecimal("350.00"));
         model.setIsAvailable(false);
 
-        String json = new ObjectMapper().writeValueAsString(GetModelsResponse.from(new PageImpl<>(List.of(model))));
+        String json = new ObjectMapper().writeValueAsString(GetModels.Response.from(new PageImpl<>(List.of(model))));
 
         assertThat(json).contains("\"isAvailable\":false");
         assertThat(json).contains("\"imageLink\":null");
@@ -136,7 +137,7 @@ class ModelServiceListTest {
         when(modelFileRepository.findByModelIdIn(any())).thenReturn(List.of(first, second));
 
         String json = new ObjectMapper().writeValueAsString(
-                service.getModels(1, 10, "name", "asc", null, null, null, null, null));
+                service.getModels(new GetModels.Request(1, 10, "name", "asc", null, null, null, null, null)));
 
         assertThat(json).contains("\"imageLink\":\"https://s3.example/models/atomic.jpg\"");
     }
@@ -162,7 +163,7 @@ class ModelServiceListTest {
         when(modelPickupPointRepository.findByModelIdsAndPickupPointId(any(), eq(POINT_ID)))
                 .thenReturn(List.of(link));
 
-        GetModelsResponse response = service.getModels(1, 10, "name", "asc", null, null, null, null, POINT_ID);
+        GetModels.Response response = service.getModels(new GetModels.Request(1, 10, "name", "asc", null, null, null, null, POINT_ID));
 
         String json = new ObjectMapper().writeValueAsString(response);
         assertThat(json).contains("\"isAvailable\":false");

@@ -1,7 +1,6 @@
 package ru.saschoolsport.cart.service;
 
 import jakarta.persistence.EntityNotFoundException;
-import ru.saschoolsport.cart.exception.UnresolvedReferenceException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,8 +8,11 @@ import ru.saschoolsport.cart.client.CatalogServiceClient;
 import ru.saschoolsport.cart.dto.*;
 import ru.saschoolsport.cart.entity.Cart;
 import ru.saschoolsport.cart.entity.CartItem;
+import ru.saschoolsport.cart.exception.UnresolvedReferenceException;
 import ru.saschoolsport.cart.repository.CartItemRepository;
 import ru.saschoolsport.cart.repository.CartRepository;
+import ru.saschoolsport.contracts.cart.GetCart;
+import ru.saschoolsport.contracts.catalog.GetModelsInfo;
 
 import java.util.*;
 import java.util.function.Function;
@@ -23,16 +25,16 @@ public class CartService {
     private final CartItemRepository cartItemRepository;
     private final CatalogServiceClient catalogServiceClient;
 
-    public GetUserCartResponse getUserCart(UUID userId) {
+    public GetUserCart.Response getUserCart(UUID userId) {
         Cart cart = cartRepository.findByUserId(userId)
                 .orElseThrow(() -> new EntityNotFoundException("Cart not found"));
         List<CartItem> cartItems = cartItemRepository.findAllByCartId(cart.getId());
-        Map<UUID, GetModelsInfoInternalResponse.ModelDto> models = loadModels(cartItems);
+        Map<UUID, GetModelsInfo.Response.ModelDto> models = loadModels(cartItems);
 
-        List<GetUserCartResponse.CartItemDto> items = cartItems.stream()
-                .map(item -> GetUserCartResponse.CartItemDto.fromEntity(item, models.get(item.getEquipmentId())))
+        List<GetUserCart.Response.CartItemDto> items = cartItems.stream()
+                .map(item -> GetUserCart.Response.CartItemDto.fromEntity(item, models.get(item.getEquipmentId())))
                 .toList();
-        return GetUserCartResponse.fromEntity(cart, items);
+        return GetUserCart.Response.fromEntity(cart, items);
     }
 
     @Transactional
@@ -46,26 +48,26 @@ public class CartService {
     }
 
     @Transactional
-    public UpdateUserCartResponse updateCart(UUID userId, UpdateUserCartRequest req) {
-        if (req.getRentDurationHours() == null
-                && req.getRentStartDate() == null
-                && req.getPickupPointId() == null) {
+    public UpdateUserCart.Response updateCart(UUID userId, UpdateUserCart.Request req) {
+        if (req.rentDurationHours() == null
+                && req.rentStartDate() == null
+                && req.pickupPointId() == null) {
             throw new IllegalArgumentException(
                     "rentStartDate, rentDurationHours or pickupPointId is required");
         }
         Cart cart = cartRepository.findByUserId(userId)
                 .orElseThrow(() -> new EntityNotFoundException("Cart not found"));
-        cart.setRentalStart(req.getRentStartDate());
-        cart.setRentDurationHours(req.getRentDurationHours());
-        cart.setPickupPointId(req.getPickupPointId());
+        cart.setRentalStart(req.rentStartDate());
+        cart.setRentDurationHours(req.rentDurationHours());
+        cart.setPickupPointId(req.pickupPointId());
         cartRepository.save(cart);
         List<CartItem> cartItems = cartItemRepository.findAllByCartId(cart.getId());
-        Map<UUID, GetModelsInfoInternalResponse.ModelDto> models = loadModels(cartItems);
+        Map<UUID, GetModelsInfo.Response.ModelDto> models = loadModels(cartItems);
 
-        List<UpdateUserCartResponse.CartItemDto> items = cartItems.stream()
-                .map(item -> UpdateUserCartResponse.CartItemDto.fromEntity(item, models.get(item.getEquipmentId())))
+        List<UpdateUserCart.Response.CartItemDto> items = cartItems.stream()
+                .map(item -> UpdateUserCart.Response.CartItemDto.fromEntity(item, models.get(item.getEquipmentId())))
                 .toList();
-        return UpdateUserCartResponse.fromEntity(cart, items);
+        return UpdateUserCart.Response.fromEntity(cart, items);
     }
 
     @Transactional
@@ -73,15 +75,21 @@ public class CartService {
         cartRepository.insertIfAbsent(userId);
     }
 
-    public InternalGetUserCartResponse internalGetUserCart(UUID userId) {
+    public GetCart.Response internalGetUserCart(UUID userId) {
         Cart cart = cartRepository.findByUserId(userId)
                 .orElseThrow(() -> new EntityNotFoundException("Cart not found"));
         List<CartItem> cartItems = cartItemRepository.findAllByCartId(cart.getId());
 
-        List<InternalGetUserCartResponse.Item> items = cartItems.stream()
-                .map(item -> new InternalGetUserCartResponse.Item(item.getEquipmentId(), item.getQuantity()))
+        List<GetCart.Response.Item> items = cartItems.stream()
+                .map(item -> new GetCart.Response.Item(item.getEquipmentId(), item.getQuantity()))
                 .toList();
-        return InternalGetUserCartResponse.fromEntity(cart, items);
+        return GetCart.Response.builder()
+                .cartId(cart.getId())
+                .rentStartDate(cart.getRentalStart())
+                .rentDurationHours(cart.getRentDurationHours())
+                .pickupPointId(cart.getPickupPointId())
+                .items(items)
+                .build();
     }
 
     @Transactional
@@ -99,9 +107,9 @@ public class CartService {
         cartRepository.insertIfAbsent(userId);
         Cart cart = cartRepository.findByUserId(userId)
                 .orElseThrow(() -> new EntityNotFoundException("Cart not found"));
-        GetModelsInfoInternalResponse info = catalogServiceClient.getModelsInfo(
-                new GetModelsInfoInternalRequest(Collections.singletonList(modelId)));
-        if (info.getModels() == null || info.getModels().isEmpty()) {
+        GetModelsInfo.Response info = catalogServiceClient.getModelsInfo(
+                new GetModelsInfo.Request(Collections.singletonList(modelId)));
+        if (info.models() == null || info.models().isEmpty()) {
             throw new UnresolvedReferenceException("Model not found");
         }
         cartItemRepository.addOrIncrement(cart.getId(), modelId);
@@ -117,7 +125,7 @@ public class CartService {
         cartItemRepository.delete(item);
     }
 
-    private Map<UUID, GetModelsInfoInternalResponse.ModelDto> loadModels(List<CartItem> cartItems) {
+    private Map<UUID, GetModelsInfo.Response.ModelDto> loadModels(List<CartItem> cartItems) {
         List<UUID> modelIds = cartItems.stream()
                 .map(item -> item.getEquipmentId())
                 .distinct()
@@ -125,15 +133,15 @@ public class CartService {
         if (modelIds.isEmpty()) {
             return Map.of();
         }
-        GetModelsInfoInternalResponse info = catalogServiceClient.getModelsInfo(
-                new GetModelsInfoInternalRequest(modelIds));
-        if (info.getModels() == null) {
+        GetModelsInfo.Response info = catalogServiceClient.getModelsInfo(
+                new GetModelsInfo.Request(modelIds));
+        if (info.models() == null) {
             return Map.of();
         }
-        return info.getModels().stream()
-                .filter(model -> model.getId() != null)
+        return info.models().stream()
+                .filter(model -> model.id() != null)
                 .collect(Collectors.toMap(
-                        model -> model.getId(),
+                        model -> model.id(),
                         Function.identity(),
                         (left, right) -> left));
     }

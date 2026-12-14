@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.saschoolsport.catalog.dto.GetCategories;
 import ru.saschoolsport.catalog.entity.Category;
 import ru.saschoolsport.catalog.repository.CategoryRepository;
 
@@ -21,17 +22,19 @@ public class CategoryService {
     private final CategoryRepository categoryRepository;
 
     @Transactional(readOnly = true)
-    public Page<Category> getCategories(int page, int size, String sortBy, String sortDir) {
+    public Page<Category> getCategories(GetCategories.Request request) {
+        int page = request.page();
+        int size = request.size();
         if (page < 1) {
             throw new IllegalArgumentException("page must be >= 1 (1-indexed)");
         }
         if (size < 1 || size > 100) {
             throw new IllegalArgumentException("size must be between 1 and 100");
         }
-        Sort.Direction direction = Sort.Direction.fromOptionalString(sortDir)
+        Sort.Direction direction = Sort.Direction.fromOptionalString(request.sortDir())
                 .orElseThrow(() -> new IllegalArgumentException("sort_dir must be 'asc' or 'desc'"));
 
-        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(sortBy)));
+        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(request.sortBy())));
         return categoryRepository.findAll(pageable);
     }
 

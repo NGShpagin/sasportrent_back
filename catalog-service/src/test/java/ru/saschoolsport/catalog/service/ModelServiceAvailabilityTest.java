@@ -5,7 +5,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import ru.saschoolsport.catalog.dto.CheckModelAvailability;
 import ru.saschoolsport.catalog.entity.Model;
 import ru.saschoolsport.catalog.entity.ModelPickupPoint;
 import ru.saschoolsport.catalog.entity.PickupPoint;
@@ -15,6 +14,7 @@ import ru.saschoolsport.catalog.repository.ModelFileRepository;
 import ru.saschoolsport.catalog.repository.ModelPickupPointRepository;
 import ru.saschoolsport.catalog.repository.ModelRepository;
 import ru.saschoolsport.catalog.repository.PickupPointRepository;
+import ru.saschoolsport.contracts.catalog.CheckModelAvailability;
 
 import java.util.List;
 import java.util.Optional;
@@ -57,11 +57,11 @@ class ModelServiceAvailabilityTest {
         CheckModelAvailability.Response response = service.checkModelAvailability(
                 List.of(AVAILABLE_ID, MISSING_ID, GLOBAL_ID, POINT_ID), PICKUP_ID);
 
-        assertThat(response.getAvailable()).extracting(model -> model.getModelId())
+        assertThat(response.available()).extracting(model -> model.modelId())
                 .containsExactly(AVAILABLE_ID);
-        assertThat(response.getUnavailable()).extracting(model -> model.getModelId())
+        assertThat(response.unavailable()).extracting(model -> model.modelId())
                 .containsExactly(MISSING_ID, GLOBAL_ID, POINT_ID);
-        assertThat(response.getUnavailable()).extracting(model -> model.getMessage())
+        assertThat(response.unavailable()).extracting(model -> model.message())
                 .containsExactly("not found", "global unavailable", "unavailable at point");
     }
 

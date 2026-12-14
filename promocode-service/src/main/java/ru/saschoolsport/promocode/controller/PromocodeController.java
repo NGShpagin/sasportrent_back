@@ -24,26 +24,26 @@ public class PromocodeController {
     private final PromocodeService promocodeService;
 
     @GetMapping("/v1/promocodes")
-    public ResponseEntity<GetPromocodesResponse> getPromocodes(
+    public ResponseEntity<GetPromocodes.Response> getPromocodes(
             @RequestHeader(value = "X-User-Id") UUID userId,
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "size", defaultValue = "10") int size,
             @RequestParam(value = "sort_by", defaultValue = "updatedAt") String sortBy,
             @RequestParam(value = "sort_dir", defaultValue = "desc") String sortDir) {
-        return ResponseEntity.ok(GetPromocodesResponse.from(
-                promocodeService.getPromocodes(page, size, sortBy, sortDir)));
+        var request = new GetPromocodes.Request(page, size, sortBy, sortDir);
+        return ResponseEntity.ok(GetPromocodes.Response.from(promocodeService.getPromocodes(request)));
     }
 
     @GetMapping("/v1/promocodes/{id}")
-    public ResponseEntity<GetPromocodeResponse> getPromocode(
+    public ResponseEntity<GetPromocode.Response> getPromocode(
             @RequestHeader(value = "X-User-Id") UUID userId,
             @PathVariable("id") UUID id) {
         return ResponseEntity.ok(promocodeService.getPromocode(id));
     }
 
     @PostMapping("/v1/promocodes")
-    public ResponseEntity<CreatePromocodeResponse> createPromocode(@RequestHeader(value = "X-User-Id") UUID userId,
-                                                                   @Valid @RequestBody CreatePromocodeRequest request) {
+    public ResponseEntity<CreatePromocode.Response> createPromocode(@RequestHeader(value = "X-User-Id") UUID userId,
+                                                                   @Valid @RequestBody CreatePromocode.Request request) {
         return ResponseEntity.ok(promocodeService.createPromocode(request));
     }
 

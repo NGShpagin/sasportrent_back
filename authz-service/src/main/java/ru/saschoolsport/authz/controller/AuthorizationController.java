@@ -1,9 +1,5 @@
 package ru.saschoolsport.authz.controller;
 
-import ru.saschoolsport.authz.dto.*;
-import ru.saschoolsport.authz.entity.UserPermission;
-import ru.saschoolsport.authz.service.PermissionService;
-import ru.saschoolsport.authz.service.RoleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,7 +13,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import ru.saschoolsport.authz.dto.*;
+import ru.saschoolsport.authz.entity.UserPermission;
+import ru.saschoolsport.authz.service.PermissionService;
+import ru.saschoolsport.authz.service.RoleService;
 import ru.saschoolsport.authz.service.UserRoleService;
+import ru.saschoolsport.contracts.authz.PermissionCheck;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,32 +34,33 @@ public class AuthorizationController {
     private final UserRoleService userRoleService;
 
     @PostMapping("/v1/roles")
-    public ResponseEntity<RoleDto> createRole(@Valid @RequestBody CreateRoleRequest request) {
+    public ResponseEntity<RoleDto> createRole(@Valid @RequestBody CreateRole.Request request) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(RoleDto.fromEntity(roleService.createRole(
-                        request.getCode(),
-                        request.getName(),
-                        request.getDescription()
+                        request.code(),
+                        request.name(),
+                        request.description()
                 )));
     }
 
     @PutMapping("/v1/roles/{id}")
-    public ResponseEntity<UpdateRoleResponse> updateRole(
+    public ResponseEntity<UpdateRole.Response> updateRole(
             @PathVariable("id") Long id,
-            @Valid @RequestBody UpdateRoleRequest request
+            @Valid @RequestBody UpdateRole.Request request
     ) {
         List<Long> notFoundIds = roleService.updateRole(id, request);
-        return ResponseEntity.ok(new UpdateRoleResponse(notFoundIds));
+        return ResponseEntity.ok(new UpdateRole.Response(notFoundIds));
     }
 
     @GetMapping("/v1/roles")
-    public ResponseEntity<PagedRoleResponse> getRoles(@RequestParam(value = "sort_by", defaultValue = "name") String sortBy,
+    public ResponseEntity<GetRoles.Response> getRoles(@RequestParam(value = "sort_by", defaultValue = "name") String sortBy,
                                                       @RequestParam(value = "sort_dir", defaultValue = "asc") String sortDir,
                                                       @RequestParam(value = "page", defaultValue = "1") int page,
                                                       @RequestParam(value = "size", defaultValue = "10") int size,
                                                       @RequestParam(required = false, name = "user_id") UUID userId) {
-        return ResponseEntity.ok(PagedRoleResponse.from(roleService.getRoles(sortBy, sortDir, page, size, userId)));
+        var request = new GetRoles.Request(page, size, sortBy, sortDir, userId);
+        return ResponseEntity.ok(GetRoles.Response.from(roleService.getRoles(request)));
     }
 
     @GetMapping("/v1/internal/roles")
@@ -76,21 +78,21 @@ public class AuthorizationController {
     }
 
     @PostMapping("/v1/permissions")
-    public ResponseEntity<UserPermissionDto> createPermission(@Valid @RequestBody CreatePermissionRequest request) {
+    public ResponseEntity<UserPermissionDto> createPermission(@Valid @RequestBody CreatePermission.Request request) {
         UserPermission created = permissionService.createPermission(
-                request.getResource(), request.getAction(), request.getDescription());
+                request.resource(), request.action(), request.description());
         return ResponseEntity.status(HttpStatus.CREATED).body(UserPermissionDto.fromEntity(created));
     }
 
     @PostMapping("/v1/roles/{id}/permissions")
-    public ResponseEntity<AddRolePermissionsResponse> addRolePermissions(
+    public ResponseEntity<AddRolePermissions.Response> addRolePermissions(
             @PathVariable("id") Long roleId,
-            @Valid @RequestBody AddRolePermissionsRequest request
+            @Valid @RequestBody AddRolePermissions.Request request
     ) {
-        Set<Long> requested = new LinkedHashSet<>(request.getPermissions());
+        Set<Long> requested = new LinkedHashSet<>(request.permissions());
         List<Long> notFound = roleService.addRolePermissions(roleId, requested);
         List<Long> granted = requested.stream().filter(id -> !notFound.contains(id)).toList();
-        return ResponseEntity.ok(new AddRolePermissionsResponse(notFound, granted));
+        return ResponseEntity.ok(new AddRolePermissions.Response(notFound, granted));
     }
 
     /** Idempotent: assigning an already assigned role succeeds with 204. */
@@ -151,10 +153,10 @@ public class AuthorizationController {
     }
 
     @GetMapping("/v1/internal/permissions/check")
-    public ResponseEntity<PermissionCheckResponse> hasPermission(
+    public ResponseEntity<PermissionCheck.Response> hasPermission(
             @RequestHeader("X-User-Id") UUID userId,
             @RequestParam("permission") String permission
     ) {
-        return ResponseEntity.ok(new PermissionCheckResponse(permissionService.hasPermission(userId, permission)));
+        return ResponseEntity.ok(new PermissionCheck.Response(permissionService.hasPermission(userId, permission)));
     }
 }

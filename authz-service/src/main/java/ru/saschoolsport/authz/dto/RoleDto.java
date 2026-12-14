@@ -1,25 +1,17 @@
 package ru.saschoolsport.authz.dto;
 
-import ru.saschoolsport.authz.entity.Role;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import ru.saschoolsport.authz.entity.Role;
 
 import java.util.List;
 
-@Getter
-@Setter
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class RoleDto {
-    private Long id;
-    private String code;
-    private String name;
-    private String description;
-    private List<UserPermissionDto> permissions;
+public record RoleDto(
+        Long id,
+        String code,
+        String name,
+        String description,
+        List<UserPermissionDto> permissions) {
 
     public static RoleDto fromEntity(Role role) {
         List<UserPermissionDto> permissionDtos = role.getPermissions() == null

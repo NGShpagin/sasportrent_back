@@ -17,28 +17,28 @@ public class CartController {
     private final CartService cartService;
 
     @GetMapping("/v1/cart")
-    public ResponseEntity<GetUserCartResponse> getUserCart(@RequestHeader("X-User-Id") UUID userId) {
+    public ResponseEntity<GetUserCart.Response> getUserCart(@RequestHeader("X-User-Id") UUID userId) {
         return ResponseEntity.ok(cartService.getUserCart(userId));
     }
 
     @PutMapping("/v1/cart")
-    public ResponseEntity<UpdateUserCartResponse> updateUserCart(@RequestHeader("X-User-Id") UUID userId,
-                                                                 @Valid @RequestBody UpdateUserCartRequest request) {
+    public ResponseEntity<UpdateUserCart.Response> updateUserCart(@RequestHeader("X-User-Id") UUID userId,
+                                                                 @Valid @RequestBody UpdateUserCart.Request request) {
         return ResponseEntity.ok(cartService.updateCart(userId, request));
     }
 
     @PatchMapping("/v1/cart-items/{id}")
     public ResponseEntity<Void> updateUserCartItemQuantity(@RequestHeader("X-User-Id") UUID userId,
                                                            @PathVariable(name = "id") UUID cartItemId,
-                                                           @Valid @RequestBody UpdateUserCartItemQuantityRequest request) {
-        cartService.updateCartItemQuantity(userId, cartItemId, request.getTotalQuantity());
+                                                           @Valid @RequestBody UpdateUserCartItemQuantity.Request request) {
+        cartService.updateCartItemQuantity(userId, cartItemId, request.totalQuantity());
         return ResponseEntity.ok().build();
     }
 
     @PostMapping("/v1/cart-items")
     public ResponseEntity<Void> addModelToCart(@RequestHeader("X-User-Id") UUID userId,
-                                               @Valid @RequestBody AddItemToCartRequest request) {
-        cartService.addModelToCart(userId, request.getModelId());
+                                               @Valid @RequestBody AddItemToCart.Request request) {
+        cartService.addModelToCart(userId, request.modelId());
         return ResponseEntity.ok().build();
     }
 

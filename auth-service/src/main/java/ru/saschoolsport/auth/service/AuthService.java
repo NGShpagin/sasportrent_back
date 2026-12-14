@@ -9,12 +9,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import ru.saschoolsport.auth.client.UserServiceClient;
-import ru.saschoolsport.auth.dto.LoginRequest;
-import ru.saschoolsport.auth.dto.LoginResponse;
-import ru.saschoolsport.auth.dto.UserDto;
+import ru.saschoolsport.auth.dto.Login;
 import ru.saschoolsport.auth.entity.RefreshToken;
 import ru.saschoolsport.auth.entity.Session;
 import ru.saschoolsport.auth.exception.RefreshTokenReuseException;
+import ru.saschoolsport.contracts.user.UserDto;
 
 import java.util.UUID;
 
@@ -35,13 +34,13 @@ public class AuthService {
     private final SessionService sessionService;
     private final TransactionTemplate transactionTemplate;
 
-    public LoginResponse authenticate(String email, String password) {
+    public Login.Response authenticate(String email, String password) {
         log.info("Authenticating user: {}", email);
 
         // 1. Remote call, no transaction.
         UserDto user;
         try {
-            user = userServiceClient.authenticate(new LoginRequest(email, password));
+            user = userServiceClient.authenticate(new Login.Request(email, password));
         } catch (FeignException.NotFound | FeignException.Unauthorized | FeignException.Forbidden e) {
             // One message for all three: never reveal whether the user or the password was wrong.
             throw new BadCredentialsException("Invalid email or password");
@@ -50,10 +49,10 @@ public class AuthService {
 
         // 2. Session + refresh token are created atomically.
         return transactionTemplate.execute(status -> {
-            Session session = sessionService.createSession(user.getId());
+            Session session = sessionService.createSession(user.id());
             String accessToken = jwtService.generateToken(user, session.getId());
-            String refreshToken = refreshTokenService.create(user.getId(), session).getToken();
-            return new LoginResponse(accessToken, refreshToken);
+            String refreshToken = refreshTokenService.create(user.id(), session).getToken();
+            return new Login.Response(accessToken, refreshToken);
         });
     }
 
@@ -63,7 +62,7 @@ public class AuthService {
      * every token of that session stops working and the user has to log in again.
      * The close runs after the failed transaction is rolled back, in its own transaction.
      */
-    public LoginResponse refresh(String refreshToken) {
+    public Login.Response refresh(String refreshToken) {
         try {
             return doRefresh(refreshToken);
         } catch (RefreshTokenReuseException e) {
@@ -73,7 +72,7 @@ public class AuthService {
         }
     }
 
-    private LoginResponse doRefresh(String refreshToken) {
+    private Login.Response doRefresh(String refreshToken) {
         // 1. Cheap pre-check (own short transaction): fail fast before calling user-service.
         UUID userId = refreshTokenService.validate(refreshToken).getUserId();
 
@@ -87,7 +86,7 @@ public class AuthService {
             Session session = sessionService.validateSession(current.getSession().getId());
             String accessToken = jwtService.generateToken(user, session.getId());
             RefreshToken rotated = refreshTokenService.rotate(current);
-            return new LoginResponse(accessToken, rotated.getToken());
+            return new Login.Response(accessToken, rotated.getToken());
         });
     }
 

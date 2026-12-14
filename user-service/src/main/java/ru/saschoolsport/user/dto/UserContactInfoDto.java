@@ -1,20 +1,16 @@
 package ru.saschoolsport.user.dto;
 
-import lombok.*;
+import lombok.Builder;
 import ru.saschoolsport.user.entity.User;
 
 import java.util.UUID;
 
-@Getter
-@Setter
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class UserContactInfoDto {
-    private UUID id;
-    private String firstName;
-    private String lastName;
-    private String email;
+public record UserContactInfoDto(
+        UUID id,
+        String firstName,
+        String lastName,
+        String email) {
 
     public static UserContactInfoDto fromEntity(User user) {
         return UserContactInfoDto.builder()

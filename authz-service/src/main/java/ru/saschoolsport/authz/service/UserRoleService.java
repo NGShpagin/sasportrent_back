@@ -1,12 +1,5 @@
 package ru.saschoolsport.authz.service;
 
-import ru.saschoolsport.authz.client.UserServiceClient;
-import ru.saschoolsport.authz.exception.UnresolvedReferenceException;
-import ru.saschoolsport.authz.entity.Role;
-import ru.saschoolsport.authz.exception.ServiceUnavailableException;
-import ru.saschoolsport.authz.entity.UserRole;
-import ru.saschoolsport.authz.repository.RoleRepository;
-import ru.saschoolsport.authz.repository.UserRoleRepository;
 import feign.FeignException;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +7,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.saschoolsport.authz.client.UserServiceClient;
+import ru.saschoolsport.authz.entity.Role;
+import ru.saschoolsport.authz.entity.UserRole;
+import ru.saschoolsport.authz.exception.ServiceUnavailableException;
+import ru.saschoolsport.authz.exception.UnresolvedReferenceException;
+import ru.saschoolsport.authz.repository.RoleRepository;
+import ru.saschoolsport.authz.repository.UserRoleRepository;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -104,7 +104,7 @@ public class UserRoleService {
      */
     public void assignRoleByEmail(String email, Long roleId) {
         var user = userServiceClient.getUser(null, email);
-        assignRoleToUser(user.getId(), roleId);
+        assignRoleToUser(user.id(), roleId);
     }
 
     /**

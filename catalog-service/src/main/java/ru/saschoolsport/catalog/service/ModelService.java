@@ -7,24 +7,23 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import ru.saschoolsport.catalog.repository.ModelSpecifications;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.saschoolsport.catalog.dto.CheckModelAvailability;
-import ru.saschoolsport.catalog.dto.GetModelsInfoInternalResponse;
-import ru.saschoolsport.catalog.dto.GetModelsResponse;
-import ru.saschoolsport.catalog.dto.ModelRequest;
-import ru.saschoolsport.catalog.dto.ModelResponse;
+import ru.saschoolsport.catalog.dto.CatalogModel;
+import ru.saschoolsport.catalog.dto.GetModels;
 import ru.saschoolsport.catalog.entity.Category;
+import ru.saschoolsport.catalog.entity.Model;
 import ru.saschoolsport.catalog.entity.ModelFile;
 import ru.saschoolsport.catalog.entity.ModelPickupPoint;
 import ru.saschoolsport.catalog.exception.UnresolvedReferenceException;
-import ru.saschoolsport.catalog.entity.Model;
 import ru.saschoolsport.catalog.repository.CategoryRepository;
 import ru.saschoolsport.catalog.repository.ModelFileRepository;
 import ru.saschoolsport.catalog.repository.ModelPickupPointRepository;
 import ru.saschoolsport.catalog.repository.ModelRepository;
+import ru.saschoolsport.catalog.repository.ModelSpecifications;
 import ru.saschoolsport.catalog.repository.PickupPointRepository;
+import ru.saschoolsport.contracts.catalog.CheckModelAvailability;
+import ru.saschoolsport.contracts.catalog.GetModelsInfo;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -46,16 +45,12 @@ public class ModelService {
     private final ModelFileRepository modelFileRepository;
 
     @Transactional(readOnly = true)
-    public GetModelsResponse getModels(
-            int page,
-            int size,
-            String sortBy,
-            String sortDir,
-            List<UUID> categoryIds,
-            BigDecimal minPrice,
-            BigDecimal maxPrice,
-            Boolean available,
-            UUID pickupPointId) {
+    public GetModels.Response getModels(GetModels.Request request) {
+        int page = request.page();
+        int size = request.size();
+        BigDecimal minPrice = request.minPrice();
+        BigDecimal maxPrice = request.maxPrice();
+        UUID pickupPointId = request.pickupPointId();
         if (page < 1) {
             throw new IllegalArgumentException("page must be >= 1 (1-indexed)");
         }
@@ -71,30 +66,30 @@ public class ModelService {
         if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
             throw new IllegalArgumentException("min_price must not exceed max_price");
         }
-        Sort.Direction direction = Sort.Direction.fromOptionalString(sortDir)
+        Sort.Direction direction = Sort.Direction.fromOptionalString(request.sortDir())
                 .orElseThrow(() -> new IllegalArgumentException("sort_dir must be 'asc' or 'desc'"));
 
         if (pickupPointId != null && pickupPointRepository.findByIdAndDeletedAtIsNull(pickupPointId).isEmpty()) {
             throw new UnresolvedReferenceException("Pickup point not found");
         }
-        List<UUID> categories = categoryIds == null
+        List<UUID> categories = request.categoryIds() == null
                 ? List.of()
-                : categoryIds.stream().filter(Objects::nonNull).distinct().toList();
-        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(sortBy)));
+                : request.categoryIds().stream().filter(Objects::nonNull).distinct().toList();
+        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(request.sortBy())));
         Page<Model> models = modelRepository.findAll(
-                ModelSpecifications.listed(categories, minPrice, maxPrice, available, pickupPointId),
+                ModelSpecifications.listed(categories, minPrice, maxPrice, request.available(), pickupPointId),
                 pageable);
         List<Model> content = models.getContent();
-        return GetModelsResponse.from(
+        return GetModels.Response.from(
                 models,
                 availabilityAtPoint(content, pickupPointId),
                 imageLinks(content));
     }
 
     @Transactional(readOnly = true)
-    public ModelResponse getModel(UUID modelId) {
+    public CatalogModel.Response getModel(UUID modelId) {
         Model model = activeModel(modelId);
-        return ModelResponse.fromEntity(model, imageLinks(List.of(model)).get(model.getId()));
+        return CatalogModel.Response.fromEntity(model, imageLinks(List.of(model)).get(model.getId()));
     }
 
     private Map<UUID, Boolean> availabilityAtPoint(List<Model> models, UUID pickupPointId) {
@@ -119,24 +114,24 @@ public class ModelService {
     }
 
     @Transactional
-    public ModelResponse createModel(ModelRequest request) {
-        String name = request.getName().trim();
+    public CatalogModel.Response createModel(CatalogModel.Request request) {
+        String name = request.name().trim();
         if (modelRepository.existsByName(name)) {
             throw new EntityExistsException("Model name already exists");
         }
-        String imageLink = normalizeImageLink(request.getImageLink());
+        String imageLink = normalizeImageLink(request.imageLink());
         Model model = new Model();
         apply(model, request, name);
         Model saved = modelRepository.save(model);
         attachPhoto(saved, imageLink);
-        return ModelResponse.fromEntity(saved, imageLinks(List.of(saved)).get(saved.getId()));
+        return CatalogModel.Response.fromEntity(saved, imageLinks(List.of(saved)).get(saved.getId()));
     }
 
     @Transactional
-    public void updateModel(UUID modelId, ModelRequest request) {
-        String imageLink = normalizeImageLink(request.getImageLink());
+    public void updateModel(UUID modelId, CatalogModel.Request request) {
+        String imageLink = normalizeImageLink(request.imageLink());
         Model model = activeModel(modelId);
-        String name = request.getName().trim();
+        String name = request.name().trim();
         if (modelRepository.existsByNameAndIdNot(name, modelId)) {
             throw new EntityExistsException("Model name already exists");
         }
@@ -155,14 +150,14 @@ public class ModelService {
                 .orElseThrow(() -> new EntityNotFoundException("Model not found"));
     }
 
-    private void apply(Model model, ModelRequest request, String name) {
-        Category category = categoryRepository.findById(request.getCategoryId())
+    private void apply(Model model, CatalogModel.Request request, String name) {
+        Category category = categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new UnresolvedReferenceException("Category not found"));
         model.setName(name);
-        model.setBrand(request.getBrand().trim());
+        model.setBrand(request.brand().trim());
         model.setCategory(category);
-        model.setPricePerHour(request.getPricePerHour().setScale(2, RoundingMode.HALF_UP));
-        model.setIsAvailable(request.getIsAvailable());
+        model.setPricePerHour(request.pricePerHour().setScale(2, RoundingMode.HALF_UP));
+        model.setIsAvailable(request.isAvailable());
     }
 
     private void attachPhoto(Model model, String imageLink) {
@@ -192,14 +187,14 @@ public class ModelService {
     }
 
     @Transactional(readOnly = true)
-    public GetModelsInfoInternalResponse getModelsInternal(List<UUID> modelIds) {
+    public GetModelsInfo.Response getModelsInternal(List<UUID> modelIds) {
         if (modelIds == null || modelIds.isEmpty()) {
-            return GetModelsInfoInternalResponse.from(List.of(), List.of(), Map.of());
+            return new GetModelsInfo.Response(List.of(), List.of());
         }
 
         List<UUID> requested = modelIds.stream().filter(Objects::nonNull).distinct().toList();
         if (requested.isEmpty()) {
-            return GetModelsInfoInternalResponse.from(List.of(), List.of(), Map.of());
+            return new GetModelsInfo.Response(List.of(), List.of());
         }
 
         Map<UUID, Model> foundById = modelRepository.findActiveByIds(requested).stream()
@@ -211,7 +206,17 @@ public class ModelService {
         List<UUID> notFound = requested.stream()
                 .filter(id -> !foundById.containsKey(id))
                 .toList();
-        return GetModelsInfoInternalResponse.from(found, notFound, imageLinks(found));
+        Map<UUID, String> links = imageLinks(found);
+        List<GetModelsInfo.Response.ModelDto> models = found.stream()
+                .map(model -> GetModelsInfo.Response.ModelDto.builder()
+                        .id(model.getId())
+                        .itemName(model.getName())
+                        .pricePerHour(model.getPricePerHour())
+                        .categoryId(model.getCategory().getId())
+                        .imageLink(links.get(model.getId()))
+                        .build())
+                .toList();
+        return new GetModelsInfo.Response(models, notFound);
     }
 
     private Map<UUID, String> imageLinks(Collection<Model> models) {

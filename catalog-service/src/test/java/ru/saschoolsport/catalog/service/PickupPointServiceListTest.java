@@ -7,7 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import ru.saschoolsport.catalog.dto.GetPickupPointsResponse;
+import ru.saschoolsport.catalog.dto.GetPickupPoints;
 import ru.saschoolsport.catalog.entity.PickupPoint;
 import ru.saschoolsport.catalog.repository.PickupPointRepository;
 
@@ -40,17 +40,17 @@ class PickupPointServiceListTest {
         when(pickupPointRepository.findAllByDeletedAtIsNull(any()))
                 .thenReturn(new PageImpl<>(List.of(point), PageRequest.of(0, 10), 1));
 
-        GetPickupPointsResponse response = GetPickupPointsResponse.from(
-                service.getPickupPoints(1, 10, "name", "asc"));
+        GetPickupPoints.Response response = GetPickupPoints.Response.from(
+                service.getPickupPoints(new GetPickupPoints.Request(1, 10, "name", "asc")));
 
-        assertThat(response.getData()).hasSize(1);
-        GetPickupPointsResponse.PickupPointDto dto = response.getData().get(0);
-        assertThat(dto.getId()).isEqualTo(POINT_ID);
-        assertThat(dto.getName()).isEqualTo("Школа №57");
-        assertThat(dto.getAddress()).isEqualTo("Москва, ул. Хамовнический Вал, 26");
-        assertThat(dto.getMetroStation()).isEqualTo("Спортивная");
-        assertThat(dto.getOpenTime()).isEqualTo(LocalTime.of(9, 0));
-        assertThat(dto.getCloseTime()).isEqualTo(LocalTime.of(20, 0));
-        assertThat(response.getPagination().getTotalElements()).isEqualTo(1);
+        assertThat(response.data()).hasSize(1);
+        GetPickupPoints.Response.PickupPointDto dto = response.data().get(0);
+        assertThat(dto.id()).isEqualTo(POINT_ID);
+        assertThat(dto.name()).isEqualTo("Школа №57");
+        assertThat(dto.address()).isEqualTo("Москва, ул. Хамовнический Вал, 26");
+        assertThat(dto.metroStation()).isEqualTo("Спортивная");
+        assertThat(dto.openTime()).isEqualTo(LocalTime.of(9, 0));
+        assertThat(dto.closeTime()).isEqualTo(LocalTime.of(20, 0));
+        assertThat(response.pagination().totalElements()).isEqualTo(1);
     }
 }

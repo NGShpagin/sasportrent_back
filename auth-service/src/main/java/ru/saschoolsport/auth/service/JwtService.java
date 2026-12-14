@@ -1,16 +1,16 @@
 package ru.saschoolsport.auth.service;
 
-import ru.saschoolsport.auth.config.JwtConfig;
-import ru.saschoolsport.auth.config.ServiceProperties;
-import ru.saschoolsport.auth.dto.UserDto;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import javax.crypto.SecretKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import ru.saschoolsport.auth.config.JwtConfig;
+import ru.saschoolsport.auth.config.ServiceProperties;
+import ru.saschoolsport.contracts.user.UserDto;
 
-import javax.crypto.SecretKey;
 import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
@@ -68,9 +68,9 @@ public class JwtService {
 
     public String generateToken(UserDto user, UUID sessionId) {
         Map<String, Object> claims = new HashMap<>();
-        claims.put("userId", user.getId());
+        claims.put("userId", user.id());
         claims.put("sessionId", sessionId.toString());
-        return createToken(claims, user.getEmail());
+        return createToken(claims, user.email());
     }
 
     private String createToken(Map<String, Object> claims, String email) {

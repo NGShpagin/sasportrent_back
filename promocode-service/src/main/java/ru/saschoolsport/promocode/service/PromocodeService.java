@@ -9,11 +9,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.saschoolsport.contracts.promocode.UsePromocode;
 import ru.saschoolsport.promocode.client.UserServiceClient;
 import ru.saschoolsport.promocode.dto.*;
-import ru.saschoolsport.promocode.exception.UnresolvedReferenceException;
 import ru.saschoolsport.promocode.entity.Promocode;
 import ru.saschoolsport.promocode.entity.PromocodeUsed;
+import ru.saschoolsport.promocode.exception.UnresolvedReferenceException;
 import ru.saschoolsport.promocode.repository.PromocodeRepository;
 import ru.saschoolsport.promocode.repository.PromocodeUsedRepository;
 
@@ -41,61 +42,61 @@ public class PromocodeService {
     private final UserServiceClient userServiceClient;
 
     @Transactional(readOnly = true)
-    public Page<Promocode> getPromocodes(int page, int size, String sortBy, String sortDir) {
-        return promocodeRepository.findAllByDeletedAtIsNull(pageable(page, size, sortBy, sortDir));
+    public Page<Promocode> getPromocodes(GetPromocodes.Request request) {
+        return promocodeRepository.findAllByDeletedAtIsNull(pageable(request));
     }
 
     @Transactional(readOnly = true)
-    public GetPromocodeResponse getPromocode(UUID promocodeId) {
+    public GetPromocode.Response getPromocode(UUID promocodeId) {
         Promocode promocode = promocodeRepository.findByIdAndDeletedAtIsNull(promocodeId)
                 .orElseThrow(() -> new EntityNotFoundException("Promocode not found"));
         long usedCount = promocodeUsedRepository.countByPromocode_Id(promocode.getId());
-        return GetPromocodeResponse.from(promocode, usedCount);
+        return GetPromocode.Response.from(promocode, usedCount);
     }
 
     @Transactional
-    public CreatePromocodeResponse createPromocode(CreatePromocodeRequest req) {
-        if (req.getStartDate().isAfter(req.getEndDate())) {
+    public CreatePromocode.Response createPromocode(CreatePromocode.Request req) {
+        if (req.startDate().isAfter(req.endDate())) {
             throw new IllegalArgumentException("startDate must not be after endDate");
         }
-        String code = req.getCode().trim();
+        String code = req.code().trim();
         if (promocodeRepository.existsByCodeAndDeletedAtIsNull(code)) {
             throw new EntityExistsException("Promocode already exists");
         }
-        if (req.getUserId() != null && !userServiceClient.checkUserExist(req.getUserId())) {
+        if (req.userId() != null && !userServiceClient.checkUserExist(req.userId())) {
             throw new UnresolvedReferenceException("User not found");
         }
         Promocode promocode = new Promocode();
         promocode.setCode(code);
-        promocode.setUserId(req.getUserId());
-        promocode.setConditions(toConditions(req.getConditions()));
-        promocode.setIsActive(req.getIsActive());
-        promocode.setMaxTotalUsers(req.getMaxTotalUsers());
-        promocode.setPercent(req.getPercent());
-        promocode.setStartDate(req.getStartDate());
-        promocode.setEndDate(req.getEndDate());
-        return new CreatePromocodeResponse(promocodeRepository.save(promocode).getId());
+        promocode.setUserId(req.userId());
+        promocode.setConditions(toConditions(req.conditions()));
+        promocode.setIsActive(req.isActive());
+        promocode.setMaxTotalUsers(req.maxTotalUsers());
+        promocode.setPercent(req.percent());
+        promocode.setStartDate(req.startDate());
+        promocode.setEndDate(req.endDate());
+        return new CreatePromocode.Response(promocodeRepository.save(promocode).getId());
     }
 
     @Transactional(readOnly = true)
-    public UsePromocodeResponse preview(UsePromocodeRequest request) {
+    public UsePromocode.Response preview(UsePromocode.Request request) {
         return quote(request, false);
     }
 
     @Transactional
-    public UsePromocodeResponse use(UsePromocodeRequest request) {
-        UsePromocodeResponse response = quote(request, true);
-        Promocode promocode = promocodeRepository.findByCodeForUpdate(request.getCode().trim())
+    public UsePromocode.Response use(UsePromocode.Request request) {
+        UsePromocode.Response response = quote(request, true);
+        Promocode promocode = promocodeRepository.findByCodeForUpdate(request.code().trim())
                 .orElseThrow(() -> new EntityNotFoundException("Promocode not found"));
         PromocodeUsed used = new PromocodeUsed();
         used.setPromocode(promocode);
-        used.setUserId(request.getUserId());
+        used.setUserId(request.userId());
         promocodeUsedRepository.save(used);
         return response;
     }
 
-    private UsePromocodeResponse quote(UsePromocodeRequest request, boolean lock) {
-        String code = request.getCode().trim();
+    private UsePromocode.Response quote(UsePromocode.Request request, boolean lock) {
+        String code = request.code().trim();
         Promocode promocode = (lock
                 ? promocodeRepository.findByCodeForUpdate(code)
                 : promocodeRepository.findByCode(code))
@@ -107,10 +108,10 @@ public class PromocodeService {
         if (today.isBefore(promocode.getStartDate()) || today.isAfter(promocode.getEndDate())) {
             throw new IllegalArgumentException("Promocode is outside its validity period");
         }
-        if (promocode.getUserId() != null && !promocode.getUserId().equals(request.getUserId())) {
+        if (promocode.getUserId() != null && !promocode.getUserId().equals(request.userId())) {
             throw new IllegalArgumentException("Promocode is personal and belongs to another user");
         }
-        if (promocodeUsedRepository.existsByPromocode_IdAndUserId(promocode.getId(), request.getUserId())) {
+        if (promocodeUsedRepository.existsByPromocode_IdAndUserId(promocode.getId(), request.userId())) {
             throw new EntityExistsException("Promocode is already used by this user");
         }
         if (promocode.getMaxTotalUsers() != null
@@ -118,11 +119,11 @@ public class PromocodeService {
             throw new IllegalArgumentException("Promocode usage limit is reached");
         }
 
-        List<UsePromocodeResponse.Line> discounted = discountLines(promocode, request.getLines());
+        List<UsePromocode.Response.Line> discounted = discountLines(promocode, request.lines());
         BigDecimal discountAmount = discounted.stream()
-                .map(line -> line.getDiscountAmount())
+                .map(line -> line.discountAmount())
                 .reduce(BigDecimal.ZERO, (left, right) -> left.add(right));
-        return new UsePromocodeResponse(promocode.getId(), promocode.getPercent(), discountAmount, discounted);
+        return new UsePromocode.Response(promocode.getId(), promocode.getPercent(), discountAmount, discounted);
     }
 
     @Transactional
@@ -130,11 +131,11 @@ public class PromocodeService {
         promocodeUsedRepository.deleteByPromocode_IdAndUserId(promocodeId, userId);
     }
 
-    private List<UsePromocodeResponse.Line> discountLines(Promocode promocode, List<UsePromocodeRequest.Line> lines) {
+    private List<UsePromocode.Response.Line> discountLines(Promocode promocode, List<UsePromocode.Request.Line> lines) {
         Set<UUID> modelIds = uuidSet(promocode.getConditions(), "modelIds");
         Set<UUID> categoryIds = uuidSet(promocode.getConditions(), "categoryIds");
         boolean restricted = !modelIds.isEmpty() || !categoryIds.isEmpty();
-        List<UsePromocodeRequest.Line> eligible = lines.stream()
+        List<UsePromocode.Request.Line> eligible = lines.stream()
                 .filter(line -> applies(line, restricted, modelIds, categoryIds))
                 .toList();
         if (eligible.isEmpty()) {
@@ -142,7 +143,7 @@ public class PromocodeService {
         }
         Integer itemCount = intCondition(promocode.getConditions(), "itemCount");
         if (itemCount != null) {
-            int quantity = eligible.stream().mapToInt(line -> line.getQuantity()).sum();
+            int quantity = eligible.stream().mapToInt(line -> line.quantity()).sum();
             if (quantity < itemCount) {
                 throw new IllegalArgumentException("Promocode requires at least " + itemCount + " items");
             }
@@ -150,29 +151,29 @@ public class PromocodeService {
         BigDecimal minSum = decimalCondition(promocode.getConditions(), "minSum");
         if (minSum != null) {
             BigDecimal sum = eligible.stream()
-                    .map(line -> line.getLineAmount())
+                    .map(line -> line.lineAmount())
                     .reduce(BigDecimal.ZERO, (left, right) -> left.add(right));
             if (sum.compareTo(minSum) < 0) {
                 throw new IllegalArgumentException("Promocode requires a minimum amount of " + minSum.toPlainString());
             }
         }
         return eligible.stream()
-                .map(line -> new UsePromocodeResponse.Line(
-                        line.getLineId(),
-                        discount(line.getLineAmount(), promocode.getPercent())))
+                .map(line -> new UsePromocode.Response.Line(
+                        line.lineId(),
+                        discount(line.lineAmount(), promocode.getPercent())))
                 .toList();
     }
 
     private static boolean applies(
-            UsePromocodeRequest.Line line,
+            UsePromocode.Request.Line line,
             boolean restricted,
             Set<UUID> modelIds,
             Set<UUID> categoryIds) {
         if (!restricted) {
             return true;
         }
-        return (line.getModelId() != null && modelIds.contains(line.getModelId()))
-                || (line.getCategoryId() != null && categoryIds.contains(line.getCategoryId()));
+        return (line.modelId() != null && modelIds.contains(line.modelId()))
+                || (line.categoryId() != null && categoryIds.contains(line.categoryId()));
     }
 
     private static BigDecimal discount(BigDecimal amount, int percent) {
@@ -180,16 +181,16 @@ public class PromocodeService {
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
     }
 
-    private static Map<String, Object> toConditions(CreatePromocodeRequest.Conditions conditions) {
+    private static Map<String, Object> toConditions(CreatePromocode.Request.Conditions conditions) {
         Map<String, Object> stored = new HashMap<>();
-        if (conditions.getItemCount() != null) {
-            stored.put("itemCount", conditions.getItemCount());
+        if (conditions.itemCount() != null) {
+            stored.put("itemCount", conditions.itemCount());
         }
-        if (conditions.getMinSum() != null) {
-            stored.put("minSum", conditions.getMinSum());
+        if (conditions.minSum() != null) {
+            stored.put("minSum", conditions.minSum());
         }
-        if (conditions.getCategoryIds() != null) {
-            stored.put("categoryIds", List.of(conditions.getCategoryIds().toString()));
+        if (conditions.categoryIds() != null) {
+            stored.put("categoryIds", List.of(conditions.categoryIds().toString()));
         }
         return stored;
     }
@@ -239,16 +240,18 @@ public class PromocodeService {
         return ids;
     }
 
-    private Pageable pageable(int page, int size, String sortBy, String sortDir) {
+    private Pageable pageable(GetPromocodes.Request request) {
+        int page = request.page();
+        int size = request.size();
         if (page < 1) {
             throw new IllegalArgumentException("page must be >= 1 (1-indexed)");
         }
         if (size < 1 || size > 100) {
             throw new IllegalArgumentException("size must be between 1 and 100");
         }
-        Sort.Direction direction = Sort.Direction.fromOptionalString(sortDir)
+        Sort.Direction direction = Sort.Direction.fromOptionalString(request.sortDir())
                 .orElseThrow(() -> new IllegalArgumentException("sort_dir must be 'asc' or 'desc'"));
-        return PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(sortBy)));
+        return PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(request.sortBy()), "id"));
     }
 
     private String resolveSortProperty(String sortBy) {

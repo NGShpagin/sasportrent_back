@@ -2,16 +2,16 @@ package ru.saschoolsport.user.config;
 
 import feign.FeignException;
 import jakarta.persistence.EntityExistsException;
-import ru.saschoolsport.user.dto.RegisterRequest;
-import ru.saschoolsport.user.entity.Sex;
-import ru.saschoolsport.user.repository.UserRepository;
-import ru.saschoolsport.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
+import ru.saschoolsport.user.dto.Register;
+import ru.saschoolsport.user.entity.Sex;
+import ru.saschoolsport.user.repository.UserRepository;
+import ru.saschoolsport.user.service.UserService;
 
 @Slf4j
 @Component
@@ -37,13 +37,14 @@ public class DataInitializer implements CommandLineRunner {
             return;
         }
 
-        RegisterRequest dto = new RegisterRequest();
-        dto.setEmail(adminEmail);
-        dto.setPassword(adminPassword);
-        dto.setConfirmPassword(adminPassword);
-        dto.setFirstName("Admin");
-        dto.setLastName("Admin");
-        dto.setSex(Sex.male);
+        Register.Request dto = Register.Request.builder()
+                .email(adminEmail)
+                .password(adminPassword)
+                .confirmPassword(adminPassword)
+                .firstName("Admin")
+                .lastName("Admin")
+                .sex(Sex.male)
+                .build();
 
         createAdminWithCart(dto);
     }
@@ -52,7 +53,7 @@ public class DataInitializer implements CommandLineRunner {
      * Registration also creates the cart. Cart-service may still be registering in Eureka
      * when this process starts, so the first attempts are expected to fail.
      */
-    private void createAdminWithCart(RegisterRequest dto) {
+    private void createAdminWithCart(Register.Request dto) {
         for (int attempt = 1; attempt <= CART_CREATE_RETRIES; attempt++) {
             try {
                 userService.createUser(dto);

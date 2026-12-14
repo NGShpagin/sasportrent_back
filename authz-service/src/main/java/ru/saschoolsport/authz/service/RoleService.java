@@ -1,20 +1,21 @@
 package ru.saschoolsport.authz.service;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import ru.saschoolsport.authz.dto.UpdateRoleRequest;
-import ru.saschoolsport.authz.entity.Role;
-import ru.saschoolsport.authz.entity.UserPermission;
-import ru.saschoolsport.authz.repository.PermissionRepository;
-import ru.saschoolsport.authz.repository.RoleRepository;
 import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.saschoolsport.authz.dto.GetRoles;
+import ru.saschoolsport.authz.dto.UpdateRole;
+import ru.saschoolsport.authz.entity.Role;
+import ru.saschoolsport.authz.entity.UserPermission;
+import ru.saschoolsport.authz.repository.PermissionRepository;
+import ru.saschoolsport.authz.repository.RoleRepository;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -64,11 +65,14 @@ public class RoleService {
     /**
      * Paginated role list.
      *
-     * @param userId optional filter: when set, only roles assigned to that user
+     * @param request paging, sorting and optional user filter
      */
     @Transactional(readOnly = true)
-    public Page<Role> getRoles(String sortBy, String sortDir, int page, int size, UUID userId) {
-        Sort.Direction direction = Sort.Direction.fromOptionalString(sortDir)
+    public Page<Role> getRoles(GetRoles.Request request) {
+        int page = request.page();
+        int size = request.size();
+        UUID userId = request.userId();
+        Sort.Direction direction = Sort.Direction.fromOptionalString(request.sortDir())
                 .orElseThrow(() -> new IllegalArgumentException("sort_dir must be 'asc' or 'desc'"));
         if (page < 1) {
             throw new IllegalArgumentException("page must be >= 1 (1-indexed)");
@@ -76,7 +80,7 @@ public class RoleService {
         if (size < 1 || size > 100) {
             throw new IllegalArgumentException("size must be between 1 and 100");
         }
-        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(sortBy)));
+        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(request.sortBy())));
         if (userId != null) {
             return roleRepository.findAllByUserIdAndDeletedAtIsNull(userId, pageable);
         }
@@ -102,18 +106,18 @@ public class RoleService {
      * Returns IDs of any permission IDs that were not found.
      */
     @Transactional
-    public List<Long> updateRole(Long roleId, UpdateRoleRequest request) {
+    public List<Long> updateRole(Long roleId, UpdateRole.Request request) {
         Role role = roleRepository.findActiveByIdWithPermissions(roleId)
                 .orElseThrow(() -> new EntityNotFoundException("Role not found: " + roleId));
 
-        List<Long> permissionIds = request.getPermissions();
+        List<Long> permissionIds = request.permissions();
         List<UserPermission> found = permissionRepository.findAllById(permissionIds);
 
         List<Long> notFoundIds = new ArrayList<>(permissionIds);
         found.forEach(p -> notFoundIds.remove(p.getId()));
 
-        role.setName(request.getName());
-        role.setDescription(request.getDescription());
+        role.setName(request.name());
+        role.setDescription(request.description());
         role.getPermissions().clear();
         role.getPermissions().addAll(found);
 

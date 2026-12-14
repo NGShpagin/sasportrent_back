@@ -67,11 +67,14 @@ public class JwtAuthenticationFilter implements WebFilter {
         SecurityContext securityContext = new SecurityContextImpl(authentication);
 
         ServerWebExchange mutatedExchange = exchange.mutate()
-                .request(request -> request
-                        // Strip any client-supplied gateway headers to prevent header injection.
-                        .headers(headers -> GATEWAY_HEADERS.forEach(headers::remove))
-                        .header("X-Email", email)
-                        .header("X-User-Id", userId))
+                .request(request -> {
+                    assert userId != null;
+                    request
+                            // Strip any client-supplied gateway headers to prevent header injection.
+                            .headers(headers -> GATEWAY_HEADERS.forEach(headers::remove))
+                            .header("X-Email", email)
+                            .header("X-User-Id", userId);
+                })
                 .build();
 
         return chain.filter(mutatedExchange)

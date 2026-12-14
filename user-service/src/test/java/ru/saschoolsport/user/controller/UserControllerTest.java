@@ -7,13 +7,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import ru.saschoolsport.user.dto.GetUsers;
 import ru.saschoolsport.user.entity.User;
 import ru.saschoolsport.user.exception.RestExceptionHandler;
 import ru.saschoolsport.user.service.UserService;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -59,6 +63,26 @@ class UserControllerTest {
         mvc.perform(get("/v1/internal/users").param("userId", ID.toString()).param("email", "x@example.com"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(userService);
+    }
+
+    @Test
+    void userListPreservesQueryNamesDefaultsAndOneBasedPagination() throws Exception {
+        User user = new User();
+        user.setId(ID);
+        var page = new PageImpl<>(List.of(user), PageRequest.of(0, 10), 1);
+        when(userService.getUsers(new GetUsers.Request(1, 10, "updatedAt", "desc"))).thenReturn(page);
+        when(userService.getUsers(new GetUsers.Request(1, 10, "email", "asc"))).thenReturn(page);
+
+        mvc.perform(get("/v1/users"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value(ID.toString()))
+                .andExpect(jsonPath("$.pagination.page").value(1))
+                .andExpect(jsonPath("$.pagination.size").value(10))
+                .andExpect(jsonPath("$.pagination.totalElements").value(1))
+                .andExpect(jsonPath("$.pagination.totalPages").value(1));
+
+        mvc.perform(get("/v1/users").param("sort_by", "email").param("sort_dir", "asc"))
+                .andExpect(status().isOk());
     }
 
     @Test

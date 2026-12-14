@@ -8,9 +8,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.saschoolsport.catalog.dto.GetPickupPointResponse;
+import ru.saschoolsport.catalog.dto.GetPickupPoints;
 import ru.saschoolsport.catalog.entity.PickupPoint;
 import ru.saschoolsport.catalog.repository.PickupPointRepository;
+import ru.saschoolsport.contracts.catalog.GetPickupPoint;
 
 import java.util.UUID;
 
@@ -21,7 +22,10 @@ public class PickupPointService {
     private final PickupPointRepository pickupPointRepository;
 
     @Transactional(readOnly = true)
-    public Page<PickupPoint> getPickupPoints(int page, int size, String sortBy, String sortDir) {
+    public Page<PickupPoint> getPickupPoints(GetPickupPoints.Request request) {
+        int page = request.page();
+        int size = request.size();
+        String sortBy = request.sortBy();
         if (page < 1) {
             throw new IllegalArgumentException("page must be >= 1 (1-indexed)");
         }
@@ -31,16 +35,16 @@ public class PickupPointService {
         if (sortBy != null && !sortBy.isBlank() && !"name".equals(sortBy)) {
             throw new IllegalArgumentException("Invalid sort property: " + sortBy + ". Allowed: [name]");
         }
-        Sort.Direction direction = Sort.Direction.fromOptionalString(sortDir)
+        Sort.Direction direction = Sort.Direction.fromOptionalString(request.sortDir())
                 .orElseThrow(() -> new IllegalArgumentException("sort_dir must be 'asc' or 'desc'"));
         Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, "name"));
         return pickupPointRepository.findAllByDeletedAtIsNull(pageable);
     }
 
     @Transactional(readOnly = true)
-    public GetPickupPointResponse getActive(UUID id) {
+    public GetPickupPoint.Response getActive(UUID id) {
         return pickupPointRepository.findByIdAndDeletedAtIsNull(id)
-                .map(GetPickupPointResponse::fromEntity)
+                .map(point -> new GetPickupPoint.Response(point.getId(), point.getName()))
                 .orElseThrow(() -> new EntityNotFoundException("Pickup point not found"));
     }
 }

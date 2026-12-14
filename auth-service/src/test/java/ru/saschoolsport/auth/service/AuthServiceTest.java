@@ -15,14 +15,13 @@ import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 import ru.saschoolsport.auth.client.UserServiceClient;
-import ru.saschoolsport.auth.dto.LoginRequest;
-import ru.saschoolsport.auth.dto.LoginResponse;
-import ru.saschoolsport.auth.dto.UserDto;
+import ru.saschoolsport.auth.dto.Login;
 import ru.saschoolsport.auth.entity.RefreshToken;
 import ru.saschoolsport.auth.entity.Session;
 import ru.saschoolsport.auth.exception.RefreshTokenReuseException;
 import ru.saschoolsport.auth.exception.ServiceUnavailableException;
 import ru.saschoolsport.auth.support.FeignTestSupport;
+import ru.saschoolsport.contracts.user.UserDto;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -97,7 +96,7 @@ class AuthServiceTest {
 
     @Test
     void authenticate_callsUserServiceOutsideTransactionThenCreatesSessionAndTokensInside() {
-        when(userServiceClient.authenticate(any(LoginRequest.class))).thenAnswer(i -> {
+        when(userServiceClient.authenticate(any(Login.Request.class))).thenAnswer(i -> {
             assertThat(inTransaction).as("user-service call must not run inside a transaction").isFalse();
             return user;
         });
@@ -108,10 +107,10 @@ class AuthServiceTest {
         when(jwtService.generateToken(user, sessionId)).thenReturn("access");
         when(refreshTokenService.create(userId, session)).thenReturn(refreshToken("refresh"));
 
-        LoginResponse response = service.authenticate("alice@example.com", "pw");
+        Login.Response response = service.authenticate("alice@example.com", "pw");
 
-        assertThat(response.getAccessToken()).isEqualTo("access");
-        assertThat(response.getRefreshToken()).isEqualTo("refresh");
+        assertThat(response.accessToken()).isEqualTo("access");
+        assertThat(response.refreshToken()).isEqualTo("refresh");
         assertThat(inTransaction).isFalse();
     }
 
@@ -160,10 +159,10 @@ class AuthServiceTest {
         when(jwtService.generateToken(user, sessionId)).thenReturn("access2");
         when(refreshTokenService.rotate(current)).thenReturn(rotated);
 
-        LoginResponse response = service.refresh("old");
+        Login.Response response = service.refresh("old");
 
-        assertThat(response.getAccessToken()).isEqualTo("access2");
-        assertThat(response.getRefreshToken()).isEqualTo("new");
+        assertThat(response.accessToken()).isEqualTo("access2");
+        assertThat(response.refreshToken()).isEqualTo("new");
         InOrder order = inOrder(refreshTokenService, userServiceClient);
         order.verify(refreshTokenService).validate("old");
         order.verify(userServiceClient).getUser(userId, null);

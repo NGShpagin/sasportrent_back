@@ -8,22 +8,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.SimpleTransactionStatus;
-import org.springframework.transaction.support.TransactionTemplate;
-import ru.saschoolsport.order.client.AuthzServiceClient;
-import ru.saschoolsport.order.client.CartServiceClient;
-import ru.saschoolsport.order.client.CatalogServiceClient;
+import ru.saschoolsport.contracts.promocode.ReleasePromocode;
+import ru.saschoolsport.contracts.user.RestorePoints;
 import ru.saschoolsport.order.client.PromocodeServiceClient;
 import ru.saschoolsport.order.client.UserServiceClient;
-import ru.saschoolsport.order.dto.ReleasePromocodeRequest;
-import ru.saschoolsport.order.dto.RestorePointsRequest;
 import ru.saschoolsport.order.entity.Order;
 import ru.saschoolsport.order.entity.OrderStatus;
 import ru.saschoolsport.order.exception.ForbiddenException;
-import ru.saschoolsport.order.repository.OrderItemRepository;
 import ru.saschoolsport.order.repository.OrderRepository;
 
 import java.util.Optional;
@@ -45,39 +36,16 @@ class OrderServiceCancelOrderTest {
     private static final UUID PROMO_ID = UUID.fromString("70000000-0000-4000-8000-000000000002");
 
     @Mock OrderRepository orderRepository;
-    @Mock OrderItemRepository orderItemRepository;
-    @Mock CartServiceClient cartServiceClient;
-    @Mock CatalogServiceClient catalogServiceClient;
     @Mock PromocodeServiceClient promocodeServiceClient;
     @Mock UserServiceClient userServiceClient;
-    @Mock AuthzServiceClient authzServiceClient;
 
-    OrderService service;
+    OrderCancellationService service;
 
     @BeforeEach
     void setUp() {
-        service = new OrderService(
-                orderRepository,
-                orderItemRepository,
-                cartServiceClient,
-                catalogServiceClient,
-                promocodeServiceClient,
-                userServiceClient,
-                authzServiceClient,
-                new TransactionTemplate(new PlatformTransactionManager() {
-                    @Override
-                    public TransactionStatus getTransaction(TransactionDefinition definition) {
-                        return new SimpleTransactionStatus();
-                    }
-
-                    @Override
-                    public void commit(TransactionStatus status) {
-                    }
-
-                    @Override
-                    public void rollback(TransactionStatus status) {
-                    }
-                }));
+        service = new OrderCancellationService(
+                orderRepository, promocodeServiceClient,
+                userServiceClient);
     }
 
     @Test
@@ -90,14 +58,14 @@ class OrderServiceCancelOrderTest {
         service.cancelOrder(ORDER_ID, OWNER_ID);
 
         assertThat(order.getOrderStatus()).isEqualTo(OrderStatus.CANCELLED);
-        ArgumentCaptor<ReleasePromocodeRequest> promo = ArgumentCaptor.forClass(ReleasePromocodeRequest.class);
+        ArgumentCaptor<ReleasePromocode.Request> promo = ArgumentCaptor.forClass(ReleasePromocode.Request.class);
         verify(promocodeServiceClient).releasePromocode(promo.capture());
-        assertThat(promo.getValue().getPromocodeId()).isEqualTo(PROMO_ID);
-        assertThat(promo.getValue().getUserId()).isEqualTo(OWNER_ID);
-        ArgumentCaptor<RestorePointsRequest> points = ArgumentCaptor.forClass(RestorePointsRequest.class);
+        assertThat(promo.getValue().promocodeId()).isEqualTo(PROMO_ID);
+        assertThat(promo.getValue().userId()).isEqualTo(OWNER_ID);
+        ArgumentCaptor<RestorePoints.Request> points = ArgumentCaptor.forClass(RestorePoints.Request.class);
         verify(userServiceClient).restorePoints(org.mockito.ArgumentMatchers.eq(OWNER_ID), points.capture());
-        assertThat(points.getValue().getPoints()).isEqualTo(54);
-        assertThat(points.getValue().getOrderId()).isEqualTo(ORDER_ID);
+        assertThat(points.getValue().points()).isEqualTo(54);
+        assertThat(points.getValue().orderId()).isEqualTo(ORDER_ID);
     }
 
     @Test

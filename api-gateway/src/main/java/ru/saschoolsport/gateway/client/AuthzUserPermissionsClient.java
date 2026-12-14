@@ -37,7 +37,7 @@ public class AuthzUserPermissionsClient implements UserPermissionsClient {
                 .uri("/v1/internal/permissions?user_id={id}", userId)
                 .retrieve()
                 .bodyToMono(PERMISSION_NAMES)
-                .map(names -> names == null ? Set.<String>of() : Set.copyOf(names))
+                .map(Set::copyOf)
                 .doOnNext(permissions -> cache.put(userId, new CacheEntry(
                         permissions,
                         Instant.now().plus(properties.getCacheTtl()))))

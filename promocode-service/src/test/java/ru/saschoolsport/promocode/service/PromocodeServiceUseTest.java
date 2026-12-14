@@ -5,9 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import ru.saschoolsport.contracts.promocode.UsePromocode;
 import ru.saschoolsport.promocode.client.UserServiceClient;
-import ru.saschoolsport.promocode.dto.UsePromocodeRequest;
-import ru.saschoolsport.promocode.dto.UsePromocodeResponse;
 import ru.saschoolsport.promocode.entity.Promocode;
 import ru.saschoolsport.promocode.repository.PromocodeRepository;
 import ru.saschoolsport.promocode.repository.PromocodeUsedRepository;
@@ -54,49 +53,49 @@ class PromocodeServiceUseTest {
                 "categoryIds", List.of(SKI.toString()),
                 "itemCount", 2,
                 "minSum", new BigDecimal("100.00")));
-        UsePromocodeRequest request = new UsePromocodeRequest("SKI20", USER_ID, List.of(
+        UsePromocode.Request request = new UsePromocode.Request("SKI20", USER_ID, List.of(
                 line(SKI_LINE, SKI, 2, "120.00"),
                 line(BOARD_LINE, BOARD, 5, "500.00")));
 
-        UsePromocodeResponse response = service.use(request);
+        UsePromocode.Response response = service.use(request);
 
-        assertThat(response.getDiscountAmount()).isEqualByComparingTo("24.00");
-        assertThat(response.getLines()).hasSize(1);
-        assertThat(response.getLines().get(0).getLineId()).isEqualTo(SKI_LINE);
-        assertThat(response.getLines().get(0).getDiscountAmount()).isEqualByComparingTo("24.00");
+        assertThat(response.discountAmount()).isEqualByComparingTo("24.00");
+        assertThat(response.lines()).hasSize(1);
+        assertThat(response.lines().get(0).lineId()).isEqualTo(SKI_LINE);
+        assertThat(response.lines().get(0).discountAmount()).isEqualByComparingTo("24.00");
         verify(promocodeUsedRepository).save(any());
     }
 
     @Test
     void preview_returnsTheDiscountWithoutRecordingUse() {
         promocode(Map.of());
-        UsePromocodeRequest request = new UsePromocodeRequest("SKI20", USER_ID, List.of(
+        UsePromocode.Request request = new UsePromocode.Request("SKI20", USER_ID, List.of(
                 line(SKI_LINE, SKI, 1, "100.00")));
 
-        UsePromocodeResponse response = service.preview(request);
+        UsePromocode.Response response = service.preview(request);
 
-        assertThat(response.getDiscountAmount()).isEqualByComparingTo("20.00");
-        assertThat(response.getPercent()).isEqualTo(20);
+        assertThat(response.discountAmount()).isEqualByComparingTo("20.00");
+        assertThat(response.percent()).isEqualTo(20);
         verify(promocodeUsedRepository, never()).save(any());
     }
 
     @Test
     void use_countsQuantityAcrossMatchingLines() {
         promocode(Map.of("itemCount", 3, "minSum", 50));
-        UsePromocodeRequest request = new UsePromocodeRequest("SKI20", USER_ID, List.of(
+        UsePromocode.Request request = new UsePromocode.Request("SKI20", USER_ID, List.of(
                 line(SKI_LINE, SKI, 2, "40.00"),
                 line(BOARD_LINE, BOARD, 1, "20.00")));
 
-        UsePromocodeResponse response = service.use(request);
+        UsePromocode.Response response = service.use(request);
 
-        assertThat(response.getDiscountAmount()).isEqualByComparingTo("12.00");
-        assertThat(response.getLines()).hasSize(2);
+        assertThat(response.discountAmount()).isEqualByComparingTo("12.00");
+        assertThat(response.lines()).hasSize(2);
     }
 
     @Test
     void use_rejectsWhenThereAreFewerItemsThanRequired() {
         promocode(Map.of("categoryIds", List.of(SKI.toString()), "itemCount", 3));
-        UsePromocodeRequest request = new UsePromocodeRequest("SKI20", USER_ID, List.of(
+        UsePromocode.Request request = new UsePromocode.Request("SKI20", USER_ID, List.of(
                 line(SKI_LINE, SKI, 2, "200.00"),
                 line(BOARD_LINE, BOARD, 4, "400.00")));
 
@@ -109,7 +108,7 @@ class PromocodeServiceUseTest {
     @Test
     void use_rejectsWhenTheMatchingSumIsBelowTheMinimum() {
         promocode(Map.of("minSum", "150.50"));
-        UsePromocodeRequest request = new UsePromocodeRequest("SKI20", USER_ID, List.of(
+        UsePromocode.Request request = new UsePromocode.Request("SKI20", USER_ID, List.of(
                 line(SKI_LINE, SKI, 2, "150.49")));
 
         assertThatThrownBy(() -> service.use(request))
@@ -121,7 +120,7 @@ class PromocodeServiceUseTest {
     @Test
     void use_rejectsWhenNoLineMatchesTheCategory() {
         promocode(Map.of("categoryIds", List.of(SKI.toString()), "minSum", "1.00"));
-        UsePromocodeRequest request = new UsePromocodeRequest("SKI20", USER_ID, List.of(
+        UsePromocode.Request request = new UsePromocode.Request("SKI20", USER_ID, List.of(
                 line(BOARD_LINE, BOARD, 3, "300.00")));
 
         assertThatThrownBy(() -> service.use(request))
@@ -144,7 +143,7 @@ class PromocodeServiceUseTest {
         when(promocodeUsedRepository.existsByPromocode_IdAndUserId(PROMO_ID, USER_ID)).thenReturn(false);
     }
 
-    private static UsePromocodeRequest.Line line(UUID lineId, UUID categoryId, int quantity, String amount) {
-        return new UsePromocodeRequest.Line(lineId, lineId, categoryId, quantity, new BigDecimal(amount));
+    private static UsePromocode.Request.Line line(UUID lineId, UUID categoryId, int quantity, String amount) {
+        return new UsePromocode.Request.Line(lineId, lineId, categoryId, quantity, new BigDecimal(amount));
     }
 }

@@ -15,23 +15,19 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
-import ru.saschoolsport.order.client.AuthzServiceClient;
+import ru.saschoolsport.contracts.cart.GetCart;
+import ru.saschoolsport.contracts.catalog.CheckModelAvailability;
+import ru.saschoolsport.contracts.catalog.GetModelsInfo;
+import ru.saschoolsport.contracts.catalog.GetPickupPoint;
+import ru.saschoolsport.contracts.promocode.ReleasePromocode;
+import ru.saschoolsport.contracts.promocode.UsePromocode;
+import ru.saschoolsport.contracts.user.RestorePoints;
+import ru.saschoolsport.contracts.user.SpendPoints;
 import ru.saschoolsport.order.client.CartServiceClient;
 import ru.saschoolsport.order.client.CatalogServiceClient;
 import ru.saschoolsport.order.client.PromocodeServiceClient;
 import ru.saschoolsport.order.client.UserServiceClient;
-import ru.saschoolsport.order.dto.CheckModelAvailabilityResponse;
-import ru.saschoolsport.order.dto.CreateOrderRequest;
-import ru.saschoolsport.order.dto.CreateOrderResponse;
-import ru.saschoolsport.order.dto.GetModelsInfoInternalResponse;
-import ru.saschoolsport.order.dto.GetPickupPointResponse;
-import ru.saschoolsport.order.dto.InternalGetUserCartResponse;
-import ru.saschoolsport.order.dto.ReleasePromocodeRequest;
-import ru.saschoolsport.order.dto.RestorePointsRequest;
-import ru.saschoolsport.order.dto.SpendPointsRequest;
-import ru.saschoolsport.order.dto.SpendPointsResponse;
-import ru.saschoolsport.order.dto.UsePromocodeRequest;
-import ru.saschoolsport.order.dto.UsePromocodeResponse;
+import ru.saschoolsport.order.dto.CreateOrder;
 import ru.saschoolsport.order.entity.Order;
 import ru.saschoolsport.order.entity.OrderItem;
 import ru.saschoolsport.order.entity.OrderStatus;
@@ -50,10 +46,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -72,9 +68,8 @@ class OrderServiceCreateOrderTest {
     @Mock CatalogServiceClient catalogServiceClient;
     @Mock PromocodeServiceClient promocodeServiceClient;
     @Mock UserServiceClient userServiceClient;
-    @Mock AuthzServiceClient authzServiceClient;
 
-    OrderService service;
+    OrderCreationService service;
 
     @BeforeEach
     void setUp() {
@@ -92,19 +87,16 @@ class OrderServiceCreateOrderTest {
             public void rollback(TransactionStatus status) {
             }
         };
-        service = new OrderService(
-                orderRepository,
-                orderItemRepository,
-                cartServiceClient,
-                catalogServiceClient,
-                promocodeServiceClient,
-                userServiceClient,
-                authzServiceClient,
-                new TransactionTemplate(transactions));
+        TransactionTemplate template = new TransactionTemplate(transactions);
+        service = new OrderCreationService(
+                orderRepository, orderItemRepository,
+                cartServiceClient, catalogServiceClient, promocodeServiceClient, userServiceClient, template,
+                new OrderCompensationService(orderRepository, orderItemRepository,
+                        promocodeServiceClient, userServiceClient, template));
         lenient().when(orderRepository.nextOrderNumber()).thenReturn(1L);
         lenient().when(catalogServiceClient.checkModelAvailability(any()))
-                .thenReturn(new CheckModelAvailabilityResponse(
-                        List.of(new CheckModelAvailabilityResponse.AvailableModel(MODEL_ID)),
+                .thenReturn(new CheckModelAvailability.Response(
+                        List.of(new CheckModelAvailability.AvailableModel(MODEL_ID)),
                         List.of()));
     }
 
@@ -114,22 +106,22 @@ class OrderServiceCreateOrderTest {
         when(catalogServiceClient.getModelsInfo(any())).thenReturn(catalog(new BigDecimal("10.15")));
         when(catalogServiceClient.getPickupPointById(PICKUP_ID)).thenReturn(pickupPoint());
         when(promocodeServiceClient.usePromocode(any())).thenReturn(
-                new UsePromocodeResponse(PROMO_ID, 10, new BigDecimal("6.09"), List.of()));
-        when(userServiceClient.spendPoints(any(), any())).thenReturn(new SpendPointsResponse(54, 0));
+                new UsePromocode.Response(PROMO_ID, 10, new BigDecimal("6.09"), List.of()));
+        when(userServiceClient.spendPoints(any(), any())).thenReturn(new SpendPoints.Response(54, 0));
 
-        CreateOrderResponse response = service.createOrder(request("SPRING", true), USER_ID);
+        CreateOrder.Response response = service.createOrder(request("SPRING", true), USER_ID);
 
-        ArgumentCaptor<UsePromocodeRequest> promoCaptor = ArgumentCaptor.forClass(UsePromocodeRequest.class);
+        ArgumentCaptor<UsePromocode.Request> promoCaptor = ArgumentCaptor.forClass(UsePromocode.Request.class);
         verify(promocodeServiceClient).usePromocode(promoCaptor.capture());
-        UsePromocodeRequest.Line line = promoCaptor.getValue().getLines().get(0);
-        assertThat(line.getLineAmount()).isEqualByComparingTo("60.90");
-        assertThat(line.getQuantity()).isEqualTo(2);
-        assertThat(line.getModelId()).isEqualTo(MODEL_ID);
-        assertThat(line.getCategoryId()).isEqualTo(CATEGORY_ID);
+        UsePromocode.Request.Line line = promoCaptor.getValue().lines().get(0);
+        assertThat(line.lineAmount()).isEqualByComparingTo("60.90");
+        assertThat(line.quantity()).isEqualTo(2);
+        assertThat(line.modelId()).isEqualTo(MODEL_ID);
+        assertThat(line.categoryId()).isEqualTo(CATEGORY_ID);
 
-        ArgumentCaptor<SpendPointsRequest> pointsCaptor = ArgumentCaptor.forClass(SpendPointsRequest.class);
+        ArgumentCaptor<SpendPoints.Request> pointsCaptor = ArgumentCaptor.forClass(SpendPoints.Request.class);
         verify(userServiceClient).spendPoints(org.mockito.ArgumentMatchers.eq(USER_ID), pointsCaptor.capture());
-        assertThat(pointsCaptor.getValue().getMaxPoints()).isEqualTo(54);
+        assertThat(pointsCaptor.getValue().maxPoints()).isEqualTo(54);
 
         Order saved = savedOrder();
         assertThat(saved.getFixedTotalPrice()).isEqualByComparingTo("60.90");
@@ -148,10 +140,10 @@ class OrderServiceCreateOrderTest {
         assertThat((BigDecimal) item.getItemInclude().get("pricePerHour")).isEqualByComparingTo("10.15");
         assertThat(item.getItemInclude()).containsEntry("imageLink", "https://s3.example/models/fischer.jpg");
 
-        assertThat(response.getFixedTotalPrice()).isEqualByComparingTo("60.90");
-        assertThat(response.getDiscountAmount()).isEqualByComparingTo("6.09");
-        assertThat(response.getUsedPoints()).isEqualTo(54);
-        assertThat(response.getAmountToPay()).isEqualByComparingTo("0.81");
+        assertThat(response.fixedTotalPrice()).isEqualByComparingTo("60.90");
+        assertThat(response.discountAmount()).isEqualByComparingTo("6.09");
+        assertThat(response.usedPoints()).isEqualTo(54);
+        assertThat(response.amountToPay()).isEqualByComparingTo("0.81");
         verify(cartServiceClient).clearCart(USER_ID);
         verify(promocodeServiceClient, never()).releasePromocode(any());
         verify(userServiceClient, never()).restorePoints(any(), any());
@@ -163,7 +155,7 @@ class OrderServiceCreateOrderTest {
         when(catalogServiceClient.getModelsInfo(any())).thenReturn(catalog(new BigDecimal("100.00")));
         when(catalogServiceClient.getPickupPointById(PICKUP_ID)).thenReturn(pickupPoint());
 
-        CreateOrderResponse response = service.createOrder(request(null, false), USER_ID);
+        CreateOrder.Response response = service.createOrder(request(null, false), USER_ID);
 
         Order saved = savedOrder();
         assertThat(saved.getFixedTotalPrice()).isEqualByComparingTo("200.00");
@@ -171,7 +163,7 @@ class OrderServiceCreateOrderTest {
         assertThat(saved.getUsedPoints()).isZero();
         assertThat(saved.getAmountToPay()).isEqualByComparingTo("200.00");
         assertThat(saved.getPromocodeId()).isNull();
-        assertThat(response.getAmountToPay()).isEqualByComparingTo("200.00");
+        assertThat(response.amountToPay()).isEqualByComparingTo("200.00");
         verifyNoInteractions(promocodeServiceClient, userServiceClient);
         verify(cartServiceClient).clearCart(USER_ID);
     }
@@ -182,9 +174,9 @@ class OrderServiceCreateOrderTest {
         when(catalogServiceClient.getModelsInfo(any())).thenReturn(catalog(new BigDecimal("100.00")));
         when(catalogServiceClient.getPickupPointById(PICKUP_ID)).thenReturn(pickupPoint());
         when(catalogServiceClient.checkModelAvailability(any()))
-                .thenReturn(new CheckModelAvailabilityResponse(
+                .thenReturn(new CheckModelAvailability.Response(
                         List.of(),
-                        List.of(new CheckModelAvailabilityResponse.UnavailableModel(MODEL_ID, "unavailable at point"))));
+                        List.of(new CheckModelAvailability.UnavailableModel(MODEL_ID, "unavailable at point"))));
 
         assertThatThrownBy(() -> service.createOrder(request(null, false), USER_ID))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -220,8 +212,8 @@ class OrderServiceCreateOrderTest {
         when(catalogServiceClient.getModelsInfo(any())).thenReturn(catalog(new BigDecimal("100.00")));
         when(catalogServiceClient.getPickupPointById(PICKUP_ID)).thenReturn(pickupPoint());
         when(promocodeServiceClient.usePromocode(any())).thenReturn(
-                new UsePromocodeResponse(PROMO_ID, 10, new BigDecimal("20.00"), List.of()));
-        when(userServiceClient.spendPoints(any(), any())).thenReturn(new SpendPointsResponse(50, 10));
+                new UsePromocode.Response(PROMO_ID, 10, new BigDecimal("20.00"), List.of()));
+        when(userServiceClient.spendPoints(any(), any())).thenReturn(new SpendPoints.Response(50, 10));
         doThrow(feign(503, "unavailable")).when(cartServiceClient).clearCart(USER_ID);
 
         assertThatThrownBy(() -> service.createOrder(request("SPRING", true), USER_ID))
@@ -233,15 +225,15 @@ class OrderServiceCreateOrderTest {
         verify(orderItemRepository).deleteAllByOrder_Id(saved.getId());
         verify(orderRepository).deleteById(saved.getId());
 
-        ArgumentCaptor<ReleasePromocodeRequest> releaseCaptor = ArgumentCaptor.forClass(ReleasePromocodeRequest.class);
+        ArgumentCaptor<ReleasePromocode.Request> releaseCaptor = ArgumentCaptor.forClass(ReleasePromocode.Request.class);
         verify(promocodeServiceClient).releasePromocode(releaseCaptor.capture());
-        assertThat(releaseCaptor.getValue().getPromocodeId()).isEqualTo(PROMO_ID);
-        assertThat(releaseCaptor.getValue().getUserId()).isEqualTo(USER_ID);
+        assertThat(releaseCaptor.getValue().promocodeId()).isEqualTo(PROMO_ID);
+        assertThat(releaseCaptor.getValue().userId()).isEqualTo(USER_ID);
 
-        ArgumentCaptor<RestorePointsRequest> restoreCaptor = ArgumentCaptor.forClass(RestorePointsRequest.class);
+        ArgumentCaptor<RestorePoints.Request> restoreCaptor = ArgumentCaptor.forClass(RestorePoints.Request.class);
         verify(userServiceClient).restorePoints(org.mockito.ArgumentMatchers.eq(USER_ID), restoreCaptor.capture());
-        assertThat(restoreCaptor.getValue().getPoints()).isEqualTo(50);
-        assertThat(restoreCaptor.getValue().getOrderId()).isEqualTo(saved.getId());
+        assertThat(restoreCaptor.getValue().points()).isEqualTo(50);
+        assertThat(restoreCaptor.getValue().orderId()).isEqualTo(saved.getId());
 
         InOrder sequence = inOrder(
                 orderRepository, orderItemRepository, cartServiceClient, promocodeServiceClient, userServiceClient);
@@ -267,30 +259,30 @@ class OrderServiceCreateOrderTest {
         return captor.getValue();
     }
 
-    private static CreateOrderRequest request(String promocode, boolean useBonus) {
-        return new CreateOrderRequest(
-                new CreateOrderRequest.Customer("Иван Петров", "+79001110001"),
+    private static CreateOrder.Request request(String promocode, boolean useBonus) {
+        return new CreateOrder.Request(
+                new CreateOrder.Request.Customer("Иван Петров", "+79001110001"),
                 promocode,
                 useBonus);
     }
 
-    private static InternalGetUserCartResponse cart(int quantity, int hours) {
-        return InternalGetUserCartResponse.builder()
+    private static GetCart.Response cart(int quantity, int hours) {
+        return GetCart.Response.builder()
                 .cartId(CART_ID)
                 .rentStartDate(LocalDate.of(2026, 12, 20))
                 .rentDurationHours(hours)
                 .pickupPointId(PICKUP_ID)
-                .items(List.of(new InternalGetUserCartResponse.Item(MODEL_ID, quantity)))
+                .items(List.of(new GetCart.Response.Item(MODEL_ID, quantity)))
                 .build();
     }
 
-    private static GetPickupPointResponse pickupPoint() {
-        return new GetPickupPointResponse(PICKUP_ID, "Авиамоторная");
+    private static GetPickupPoint.Response pickupPoint() {
+        return new GetPickupPoint.Response(PICKUP_ID, "Авиамоторная");
     }
 
-    private static GetModelsInfoInternalResponse catalog(BigDecimal pricePerHour) {
-        return GetModelsInfoInternalResponse.builder()
-                .models(List.of(GetModelsInfoInternalResponse.ModelDto.builder()
+    private static GetModelsInfo.Response catalog(BigDecimal pricePerHour) {
+        return GetModelsInfo.Response.builder()
+                .models(List.of(GetModelsInfo.Response.ModelDto.builder()
                         .id(MODEL_ID)
                         .itemName("Fischer RC4 Race")
                         .pricePerHour(pricePerHour)

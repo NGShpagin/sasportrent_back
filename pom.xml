@@ -8,6 +8,8 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>common-web</module>
+        <module>service-contracts</module>
         <module>eureka-server</module>
         <module>api-gateway</module>
         <module>user-service</module>

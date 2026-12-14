@@ -11,12 +11,18 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.saschoolsport.contracts.cart.CreateCart;
+import ru.saschoolsport.contracts.user.AccruePoints;
+import ru.saschoolsport.contracts.user.RestorePoints;
+import ru.saschoolsport.contracts.user.SpendPoints;
+import ru.saschoolsport.contracts.user.UserDto;
 import ru.saschoolsport.user.client.AuthzServiceClient;
 import ru.saschoolsport.user.client.CartServiceClient;
 import ru.saschoolsport.user.dto.*;
 import ru.saschoolsport.user.entity.BalanceHistory;
 import ru.saschoolsport.user.entity.BalanceTransactionType;
 import ru.saschoolsport.user.entity.User;
+import ru.saschoolsport.user.mapper.UserMapper;
 import ru.saschoolsport.user.repository.BalanceHistoryRepository;
 import ru.saschoolsport.user.repository.UserRepository;
 
@@ -46,7 +52,9 @@ public class UserService {
     private final AuthzServiceClient authzServiceClient;
 
     @Transactional(readOnly = true)
-    public GetBalanceHistoryResponse getMyBalanceHistory(UUID userId, int page, int size) {
+    public GetBalanceHistory.Response getMyBalanceHistory(UUID userId, GetBalanceHistory.Request request) {
+        int page = request.page();
+        int size = request.size();
         if (page < 1) {
             throw new IllegalArgumentException("page must be >= 1 (1-indexed)");
         }
@@ -54,8 +62,8 @@ public class UserService {
             throw new IllegalArgumentException("size must be between 1 and 100");
         }
         findActiveUserById(userId);
-        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        return GetBalanceHistoryResponse.from(balanceHistoryRepository.findAllByUser_Id(userId, pageable));
+        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "createdAt", "operationId"));
+        return GetBalanceHistory.Response.from(balanceHistoryRepository.findAllByUser_Id(userId, pageable));
     }
 
     @Transactional(readOnly = true)
@@ -64,20 +72,20 @@ public class UserService {
     }
 
     @Transactional
-    public UserProfileDto updateMyProfile(UUID userId, UpdateProfileRequest request) {
+    public UserProfileDto updateMyProfile(UUID userId, UpdateProfile.Request request) {
         User user = findActiveUserById(userId);
-        user.setFirstName(request.getFirstName().trim());
-        user.setLastName(request.getLastName().trim());
-        String middleName = request.getMiddleName();
+        user.setFirstName(request.firstName().trim());
+        user.setLastName(request.lastName().trim());
+        String middleName = request.middleName();
         user.setMiddleName(middleName == null || middleName.isBlank() ? null : middleName.trim());
-        user.setSex(request.getSex());
-        user.setBirthDate(request.getBirthDate());
+        user.setSex(request.sex());
+        user.setBirthDate(request.birthDate());
         return UserProfileDto.fromEntity(userRepository.save(user));
     }
 
     @Transactional(readOnly = true)
     public UserDto getUserById(UUID id) {
-        return UserDto.fromEntity(findActiveUserById(id));
+        return UserMapper.fromEntity(findActiveUserById(id));
     }
 
     public Boolean checkUserExist(UUID userId) {
@@ -85,46 +93,46 @@ public class UserService {
     }
 
     @Transactional
-    public SpendPointsResponse spendPoints(UUID userId, SpendPointsRequest request) {
+    public SpendPoints.Response spendPoints(UUID userId, SpendPoints.Request request) {
         User user = userRepository.findActiveForUpdate(userId)
                 .orElseThrow(() -> new EntityNotFoundException("User not found"));
         int balance = user.getCurrentBalancePoints() == null ? 0 : user.getCurrentBalancePoints();
-        int used = Math.min(balance, request.getMaxPoints());
+        int used = Math.min(balance, request.maxPoints());
         if (used == 0) {
-            return new SpendPointsResponse(0, balance);
+            return new SpendPoints.Response(0, balance);
         }
         int after = balance - used;
         user.setCurrentBalancePoints(after);
-        balanceHistoryRepository.save(history(user, request.getOrderId(), -used, BalanceTransactionType.DEBIT, after));
-        return new SpendPointsResponse(used, after);
+        balanceHistoryRepository.save(history(user, request.orderId(), -used, BalanceTransactionType.DEBIT, after));
+        return new SpendPoints.Response(used, after);
     }
 
     @Transactional
-    public AccruePointsResponse accruePoints(UUID userId, AccruePointsRequest request) {
-        int points = request.getAmount()
+    public AccruePoints.Response accruePoints(UUID userId, AccruePoints.Request request) {
+        int points = request.amount()
                 .multiply(BigDecimal.TEN)
                 .divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN)
                 .intValueExact();
         if (points == 0) {
-            return new AccruePointsResponse(0);
+            return new AccruePoints.Response(0);
         }
         User user = userRepository.findActiveForUpdate(userId)
                 .orElseThrow(() -> new EntityNotFoundException("User not found"));
         int balance = user.getCurrentBalancePoints() == null ? 0 : user.getCurrentBalancePoints();
         int after = balance + points;
         user.setCurrentBalancePoints(after);
-        balanceHistoryRepository.save(history(user, request.getOrderId(), points, BalanceTransactionType.CREDIT, after));
-        return new AccruePointsResponse(points);
+        balanceHistoryRepository.save(history(user, request.orderId(), points, BalanceTransactionType.CREDIT, after));
+        return new AccruePoints.Response(points);
     }
 
     @Transactional
-    public void restorePoints(UUID userId, RestorePointsRequest request) {
+    public void restorePoints(UUID userId, RestorePoints.Request request) {
         User user = userRepository.findActiveForUpdate(userId)
                 .orElseThrow(() -> new EntityNotFoundException("User not found"));
         int balance = user.getCurrentBalancePoints() == null ? 0 : user.getCurrentBalancePoints();
-        int after = balance + request.getPoints();
+        int after = balance + request.points();
         user.setCurrentBalancePoints(after);
-        balanceHistoryRepository.save(history(user, request.getOrderId(), request.getPoints(), BalanceTransactionType.CREDIT, after));
+        balanceHistoryRepository.save(history(user, request.orderId(), request.points(), BalanceTransactionType.CREDIT, after));
     }
 
     @Transactional(readOnly = true)
@@ -136,48 +144,48 @@ public class UserService {
         if (user == null) {
             throw new EntityNotFoundException("User not found");
         }
-        return UserDto.fromEntity(user);
+        return UserMapper.fromEntity(user);
     }
 
     @Transactional
-    public User createUser(RegisterRequest request) {
-        if (userRepository.existsByEmailAndDeletedAtIsNull(request.getEmail())) {
-            throw new EntityExistsException("Email already registered: " + request.getEmail());
+    public User createUser(Register.Request request) {
+        if (userRepository.existsByEmailAndDeletedAtIsNull(request.email())) {
+            throw new EntityExistsException("Email already registered: " + request.email());
         }
 
         User user = new User();
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.setFirstName(request.getFirstName());
-        user.setLastName(request.getLastName());
-        user.setMiddleName(request.getMiddleName());
-        user.setEmail(request.getEmail());
-        user.setSex(request.getSex());
-        user.setBirthDate(request.getBirthDate());
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setFirstName(request.firstName());
+        user.setLastName(request.lastName());
+        user.setMiddleName(request.middleName());
+        user.setEmail(request.email());
+        user.setSex(request.sex());
+        user.setBirthDate(request.birthDate());
         user.setCurrentBalancePoints(WELCOME_BONUS_POINTS);
 
         User savedUser = userRepository.save(user);
         balanceHistoryRepository.save(history(
                 savedUser, null, WELCOME_BONUS_POINTS, BalanceTransactionType.CREDIT, WELCOME_BONUS_POINTS));
-        cartServiceClient.createUserCart(new InternalCreateUserCartRequest(savedUser.getId()));
+        cartServiceClient.createUserCart(new CreateCart.Request(savedUser.getId()));
         authzServiceClient.assignRoleByCode(DEFAULT_USER_ROLE, savedUser.getId());
         return savedUser;
     }
 
     @Transactional
-    public void updateUser(UUID id, UpdateUserRequest request) {
+    public void updateUser(UUID id, UpdateUser.Request request) {
         User user = findActiveUserById(id);
 
-        if (request.getEmail() != null
-                && !request.getEmail().equalsIgnoreCase(user.getEmail())
-                && userRepository.existsByEmailAndDeletedAtIsNull(request.getEmail())) {
-            throw new EntityExistsException("Email already in use: " + request.getEmail());
+        if (request.email() != null
+                && !request.email().equalsIgnoreCase(user.getEmail())
+                && userRepository.existsByEmailAndDeletedAtIsNull(request.email())) {
+            throw new EntityExistsException("Email already in use: " + request.email());
         }
 
-        user.setFirstName(request.getFirstName());
-        user.setLastName(request.getLastName());
-        user.setMiddleName(request.getMiddleName());
-        user.setEmail(request.getEmail());
-        user.setBirthDate(request.getBirthDate());
+        user.setFirstName(request.firstName());
+        user.setLastName(request.lastName());
+        user.setMiddleName(request.middleName());
+        user.setEmail(request.email());
+        user.setBirthDate(request.birthDate());
         User savedUser = userRepository.save(user);
     }
 
@@ -203,7 +211,9 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public Page<User> getUsers(int page, int size, String sortBy, String sortDir) {
+    public Page<User> getUsers(GetUsers.Request request) {
+        int page = request.page();
+        int size = request.size();
         if (page < 1) {
             throw new IllegalArgumentException("page must be >= 1 (1-indexed)");
         }
@@ -211,10 +221,10 @@ public class UserService {
             throw new IllegalArgumentException("size must be between 1 and 100");
         }
 
-        Sort.Direction direction = Sort.Direction.fromOptionalString(sortDir)
+        Sort.Direction direction = Sort.Direction.fromOptionalString(request.sortDir())
                 .orElseThrow(() -> new IllegalArgumentException("sort_dir must be 'asc' or 'desc'"));
 
-        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(sortBy)));
+        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(direction, resolveSortProperty(request.sortBy()), "id"));
         return userRepository.findAllByDeletedAtIsNull(pageable);
     }
 

@@ -5,15 +5,15 @@ import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import ru.saschoolsport.catalog.dto.ModelRequest;
-import ru.saschoolsport.catalog.dto.ModelResponse;
+import ru.saschoolsport.catalog.dto.CatalogModel;
 import ru.saschoolsport.catalog.entity.Category;
+import ru.saschoolsport.catalog.entity.Model;
 import ru.saschoolsport.catalog.entity.ModelFile;
 import ru.saschoolsport.catalog.exception.UnresolvedReferenceException;
-import ru.saschoolsport.catalog.entity.Model;
 import ru.saschoolsport.catalog.repository.CategoryRepository;
 import ru.saschoolsport.catalog.repository.ModelFileRepository;
 import ru.saschoolsport.catalog.repository.ModelPickupPointRepository;
@@ -32,8 +32,6 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
-import org.mockito.ArgumentCaptor;
 
 @ExtendWith(MockitoExtension.class)
 class ModelServiceWriteTest {
@@ -63,14 +61,14 @@ class ModelServiceWriteTest {
             return saved;
         });
 
-        ModelResponse response = service.createModel(request("Ski", "10"));
+        CatalogModel.Response response = service.createModel(request("Ski", "10"));
 
-        assertThat(response.getId()).isEqualTo(MODEL_ID);
-        assertThat(response.getName()).isEqualTo("Ski");
-        assertThat(response.getBrand()).isEqualTo("Atomic");
-        assertThat(response.getCategory().getId()).isEqualTo(CATEGORY_ID);
-        assertThat(response.getPricePerHour()).isEqualByComparingTo("10.00");
-        assertThat(response.getIsAvailable()).isTrue();
+        assertThat(response.id()).isEqualTo(MODEL_ID);
+        assertThat(response.name()).isEqualTo("Ski");
+        assertThat(response.brand()).isEqualTo("Atomic");
+        assertThat(response.category().id()).isEqualTo(CATEGORY_ID);
+        assertThat(response.pricePerHour()).isEqualByComparingTo("10.00");
+        assertThat(response.isAvailable()).isTrue();
     }
 
     @Test
@@ -126,8 +124,7 @@ class ModelServiceWriteTest {
             return saved;
         });
         String link = "https://s3.example/models/ski.jpg";
-        ModelRequest body = request("Ski", "10");
-        body.setImageLink(link);
+        CatalogModel.Request body = request("Ski", "10", link);
 
         service.createModel(body);
 
@@ -147,8 +144,7 @@ class ModelServiceWriteTest {
         when(modelRepository.existsByNameAndIdNot("Board", MODEL_ID)).thenReturn(false);
         when(categoryRepository.findById(CATEGORY_ID)).thenReturn(Optional.of(category()));
         when(modelFileRepository.findByModelIdIn(List.of(MODEL_ID))).thenReturn(List.of(file));
-        ModelRequest body = request("Board", "15.5");
-        body.setImageLink("https://s3.example/models/new.jpg");
+        CatalogModel.Request body = request("Board", "15.5", "https://s3.example/models/new.jpg");
 
         service.updateModel(MODEL_ID, body);
 
@@ -170,8 +166,7 @@ class ModelServiceWriteTest {
 
     @Test
     void createModel_rejectsAnInvalidImageLink() {
-        ModelRequest body = request("Ski", "10");
-        body.setImageLink("http://s3.example/models/ski.jpg");
+        CatalogModel.Request body = request("Ski", "10", "http://s3.example/models/ski.jpg");
 
         assertThatThrownBy(() -> service.createModel(body))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -190,8 +185,12 @@ class ModelServiceWriteTest {
         verify(modelRepository, never()).delete(any(Model.class));
     }
 
-    private static ModelRequest request(String name, String price) {
-        return new ModelRequest(name, "Atomic", CATEGORY_ID, new BigDecimal(price), true, null);
+    private static CatalogModel.Request request(String name, String price) {
+        return request(name, price, null);
+    }
+
+    private static CatalogModel.Request request(String name, String price, String imageLink) {
+        return new CatalogModel.Request(name, "Atomic", CATEGORY_ID, new BigDecimal(price), true, imageLink);
     }
 
     private static Category category() {

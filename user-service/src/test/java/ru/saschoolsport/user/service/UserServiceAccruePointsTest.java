@@ -7,12 +7,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import ru.saschoolsport.contracts.user.AccruePoints;
 import ru.saschoolsport.user.client.AuthzServiceClient;
 import ru.saschoolsport.user.client.CartServiceClient;
-import ru.saschoolsport.user.dto.AccruePointsRequest;
-import ru.saschoolsport.user.dto.AccruePointsResponse;
-import ru.saschoolsport.user.dto.RegisterRequest;
-import ru.saschoolsport.user.dto.UpdateProfileRequest;
+import ru.saschoolsport.user.dto.Register;
+import ru.saschoolsport.user.dto.UpdateProfile;
 import ru.saschoolsport.user.dto.UserProfileDto;
 import ru.saschoolsport.user.entity.BalanceHistory;
 import ru.saschoolsport.user.entity.BalanceTransactionType;
@@ -62,12 +61,13 @@ class UserServiceAccruePointsTest {
         when(userRepository.findByIdAndDeletedAtIsNull(USER_ID)).thenReturn(Optional.of(user));
         when(userRepository.save(user)).thenReturn(user);
 
-        UpdateProfileRequest request = new UpdateProfileRequest();
-        request.setFirstName("Анна");
-        request.setLastName("Ли");
-        request.setMiddleName("  ");
-        request.setSex(Sex.female);
-        request.setBirthDate(LocalDate.of(1992, 3, 4));
+        UpdateProfile.Request request = UpdateProfile.Request.builder()
+                .firstName("Анна")
+                .lastName("Ли")
+                .middleName("  ")
+                .sex(Sex.female)
+                .birthDate(LocalDate.of(1992, 3, 4))
+                .build();
 
         UserProfileDto profile = service.updateMyProfile(USER_ID, request);
 
@@ -76,8 +76,8 @@ class UserServiceAccruePointsTest {
         assertThat(user.getMiddleName()).isNull();
         assertThat(user.getSex()).isEqualTo(Sex.female);
         assertThat(user.getBirthDate()).isEqualTo(LocalDate.of(1992, 3, 4));
-        assertThat(profile.getSex()).isEqualTo(Sex.female);
-        assertThat(profile.getEmail()).isEqualTo("ann@example.com");
+        assertThat(profile.sex()).isEqualTo(Sex.female);
+        assertThat(profile.email()).isEqualTo("ann@example.com");
     }
 
     @Test
@@ -87,9 +87,9 @@ class UserServiceAccruePointsTest {
         user.setCurrentBalancePoints(10);
         when(userRepository.findActiveForUpdate(USER_ID)).thenReturn(Optional.of(user));
 
-        AccruePointsResponse response = service.accruePoints(USER_ID, new AccruePointsRequest(new BigDecimal("60.90"), ORDER_ID));
+        AccruePoints.Response response = service.accruePoints(USER_ID, new AccruePoints.Request(new BigDecimal("60.90"), ORDER_ID));
 
-        assertThat(response.getAccruedPoints()).isEqualTo(6);
+        assertThat(response.accruedPoints()).isEqualTo(6);
         assertThat(user.getCurrentBalancePoints()).isEqualTo(16);
         ArgumentCaptor<BalanceHistory> history = ArgumentCaptor.forClass(BalanceHistory.class);
         verify(balanceHistoryRepository).save(history.capture());
@@ -101,12 +101,13 @@ class UserServiceAccruePointsTest {
 
     @Test
     void createUser_creditsWelcomeBonusAndRecordsIt() {
-        RegisterRequest request = new RegisterRequest();
-        request.setEmail("new@example.com");
-        request.setPassword("Secret1@");
-        request.setFirstName("Ann");
-        request.setLastName("Lee");
-        request.setSex(Sex.female);
+        Register.Request request = Register.Request.builder()
+                .email("new@example.com")
+                .password("Secret1@")
+                .firstName("Ann")
+                .lastName("Lee")
+                .sex(Sex.female)
+                .build();
         when(userRepository.existsByEmailAndDeletedAtIsNull("new@example.com")).thenReturn(false);
         when(passwordEncoder.encode("Secret1@")).thenReturn("hash");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
@@ -129,9 +130,9 @@ class UserServiceAccruePointsTest {
 
     @Test
     void accruePoints_doesNotRecordAZeroCredit() {
-        AccruePointsResponse response = service.accruePoints(USER_ID, new AccruePointsRequest(new BigDecimal("4.99"), ORDER_ID));
+        AccruePoints.Response response = service.accruePoints(USER_ID, new AccruePoints.Request(new BigDecimal("4.99"), ORDER_ID));
 
-        assertThat(response.getAccruedPoints()).isZero();
+        assertThat(response.accruedPoints()).isZero();
         verify(userRepository, never()).findActiveForUpdate(USER_ID);
         verify(balanceHistoryRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }

@@ -6,11 +6,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.saschoolsport.cart.client.CatalogServiceClient;
-import ru.saschoolsport.cart.dto.GetModelsInfoInternalResponse;
 import ru.saschoolsport.cart.entity.Cart;
 import ru.saschoolsport.cart.exception.UnresolvedReferenceException;
 import ru.saschoolsport.cart.repository.CartItemRepository;
 import ru.saschoolsport.cart.repository.CartRepository;
+import ru.saschoolsport.contracts.catalog.GetModelsInfo;
 
 import java.util.List;
 import java.util.Optional;
@@ -46,8 +46,8 @@ class CartServiceAddModelTest {
         cart.setId(CART_ID);
         cart.setUserId(USER_ID);
         when(cartRepository.findByUserId(USER_ID)).thenReturn(Optional.of(cart));
-        when(catalogServiceClient.getModelsInfo(any())).thenReturn(new GetModelsInfoInternalResponse(
-                List.of(new GetModelsInfoInternalResponse.ModelDto(MODEL_ID, "Fischer RC4 Race", null, null, null)),
+        when(catalogServiceClient.getModelsInfo(any())).thenReturn(new GetModelsInfo.Response(
+                List.of(new GetModelsInfo.Response.ModelDto(MODEL_ID, "Fischer RC4 Race", null, null, null)),
                 List.of()));
 
         service.addModelToCart(USER_ID, MODEL_ID);
@@ -62,7 +62,7 @@ class CartServiceAddModelTest {
         cart.setId(CART_ID);
         when(cartRepository.findByUserId(USER_ID)).thenReturn(Optional.of(cart));
         when(catalogServiceClient.getModelsInfo(any()))
-                .thenReturn(new GetModelsInfoInternalResponse(List.of(), List.of(MODEL_ID)));
+                .thenReturn(new GetModelsInfo.Response(List.of(), List.of(MODEL_ID)));
 
         assertThatThrownBy(() -> service.addModelToCart(USER_ID, MODEL_ID))
                 .isInstanceOf(UnresolvedReferenceException.class)

@@ -7,9 +7,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import ru.saschoolsport.promocode.dto.ReleasePromocodeRequest;
-import ru.saschoolsport.promocode.dto.UsePromocodeRequest;
-import ru.saschoolsport.promocode.dto.UsePromocodeResponse;
+import ru.saschoolsport.contracts.promocode.ReleasePromocode;
+import ru.saschoolsport.contracts.promocode.UsePromocode;
 import ru.saschoolsport.promocode.service.PromocodeService;
 
 @RestController
@@ -20,13 +19,13 @@ public class InternalPromocodeController {
     private final PromocodeService promocodeService;
 
     @PostMapping("/use")
-    public ResponseEntity<UsePromocodeResponse> use(@Valid @RequestBody UsePromocodeRequest request) {
+    public ResponseEntity<UsePromocode.Response> use(@Valid @RequestBody UsePromocode.Request request) {
         return ResponseEntity.ok(promocodeService.use(request));
     }
 
     @PostMapping("/release")
-    public ResponseEntity<Void> release(@Valid @RequestBody ReleasePromocodeRequest request) {
-        promocodeService.release(request.getPromocodeId(), request.getUserId());
+    public ResponseEntity<Void> release(@Valid @RequestBody ReleasePromocode.Request request) {
+        promocodeService.release(request.promocodeId(), request.userId());
         return ResponseEntity.noContent().build();
     }
 }

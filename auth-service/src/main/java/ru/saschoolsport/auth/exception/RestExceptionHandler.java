@@ -1,6 +1,5 @@
 package ru.saschoolsport.auth.exception;
 
-import ru.saschoolsport.auth.dto.ErrorResponse;
 import feign.FeignException;
 import io.jsonwebtoken.JwtException;
 import jakarta.persistence.EntityNotFoundException;
@@ -12,6 +11,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import ru.saschoolsport.web.ErrorResponse;
 
 import java.time.LocalDateTime;
 

@@ -1,11 +1,5 @@
 package ru.saschoolsport.auth.controller;
 
-import ru.saschoolsport.auth.config.ServiceProperties;
-import ru.saschoolsport.auth.dto.LoginRequest;
-import ru.saschoolsport.auth.dto.LoginResponse;
-import ru.saschoolsport.auth.service.AuthService;
-import ru.saschoolsport.auth.service.JwtService;
-import ru.saschoolsport.auth.service.SessionService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -15,6 +9,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import ru.saschoolsport.auth.config.ServiceProperties;
+import ru.saschoolsport.auth.dto.Login;
+import ru.saschoolsport.auth.service.AuthService;
+import ru.saschoolsport.auth.service.JwtService;
+import ru.saschoolsport.auth.service.SessionService;
 
 import java.util.UUID;
 
@@ -29,16 +28,16 @@ public class AuthController {
     private final ServiceProperties serviceProperties;
 
     @PostMapping("/v1/auth/login")
-    public ResponseEntity<Void> login(@Valid @RequestBody LoginRequest loginRequest,
+    public ResponseEntity<Void> login(@Valid @RequestBody Login.Request loginRequest,
                                       HttpServletResponse response) {
-        log.info("Login attempt for user: {}", loginRequest.getEmail());
-        LoginResponse loginResponse = authService.authenticate(
-                loginRequest.getEmail(), loginRequest.getPassword());
+        log.info("Login attempt for user: {}", loginRequest.email());
+        Login.Response loginResponse = authService.authenticate(
+                loginRequest.email(), loginRequest.password());
 
-        addRefreshCookie(response, loginResponse.getRefreshToken());
+        addRefreshCookie(response, loginResponse.refreshToken());
 
         return ResponseEntity.ok()
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + loginResponse.getAccessToken())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + loginResponse.accessToken())
                 .header("Access-Control-Expose-Headers", HttpHeaders.AUTHORIZATION)
                 .build();
     }
@@ -68,11 +67,11 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        LoginResponse loginResponse = authService.refresh(refreshToken);
-        addRefreshCookie(response, loginResponse.getRefreshToken());
+        Login.Response loginResponse = authService.refresh(refreshToken);
+        addRefreshCookie(response, loginResponse.refreshToken());
 
         return ResponseEntity.ok()
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + loginResponse.getAccessToken())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + loginResponse.accessToken())
                 .header("Access-Control-Expose-Headers", HttpHeaders.AUTHORIZATION)
                 .build();
     }

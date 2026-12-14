@@ -1,25 +1,19 @@
 package ru.saschoolsport.authz.dto;
 
-import ru.saschoolsport.authz.entity.UserPermission;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import ru.saschoolsport.authz.entity.UserPermission;
 
 import java.time.Instant;
 import java.util.List;
 
-@Data
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class UserPermissionDto {
-    private Long id;
-    private String name;
-    private String description;
-    private String resource;
-    private String action;
-    private Instant createdAt;
+public record UserPermissionDto(
+        Long id,
+        String name,
+        String description,
+        String resource,
+        String action,
+        Instant createdAt) {
 
     public static UserPermissionDto fromEntity(UserPermission permission) {
         return UserPermissionDto.builder()

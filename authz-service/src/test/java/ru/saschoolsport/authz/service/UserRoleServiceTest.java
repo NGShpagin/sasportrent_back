@@ -1,7 +1,6 @@
 package ru.saschoolsport.authz.service;
 
 import jakarta.persistence.EntityNotFoundException;
-import ru.saschoolsport.authz.exception.UnresolvedReferenceException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -10,13 +9,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import ru.saschoolsport.authz.client.UserServiceClient;
-import ru.saschoolsport.authz.dto.UserDto;
 import ru.saschoolsport.authz.entity.Role;
 import ru.saschoolsport.authz.entity.UserRole;
 import ru.saschoolsport.authz.exception.ServiceUnavailableException;
+import ru.saschoolsport.authz.exception.UnresolvedReferenceException;
 import ru.saschoolsport.authz.repository.RoleRepository;
 import ru.saschoolsport.authz.repository.UserRoleRepository;
 import ru.saschoolsport.authz.support.FeignTestSupport;
+import ru.saschoolsport.contracts.user.UserDto;
 
 import java.util.List;
 import java.util.Optional;
@@ -51,7 +51,7 @@ class UserRoleServiceTest {
     void assignRole_savesWhenRoleAndUserExist() {
         Role role = role();
         when(roleRepository.findByIdAndDeletedAtIsNull(ROLE_ID)).thenReturn(Optional.of(role));
-        when(userServiceClient.getUser(USER, null)).thenReturn(new UserDto());
+        when(userServiceClient.getUser(USER, null)).thenReturn(UserDto.builder().id(USER).build());
         when(userRoleRepository.existsByUserIdAndRoleId(USER, ROLE_ID)).thenReturn(false);
 
         service.assignRole(USER, ROLE_ID);
@@ -97,7 +97,7 @@ class UserRoleServiceTest {
     @Test
     void assignRole_isIdempotentWhenAlreadyAssigned() {
         when(roleRepository.findByIdAndDeletedAtIsNull(ROLE_ID)).thenReturn(Optional.of(role()));
-        when(userServiceClient.getUser(USER, null)).thenReturn(new UserDto());
+        when(userServiceClient.getUser(USER, null)).thenReturn(UserDto.builder().id(USER).build());
         when(userRoleRepository.existsByUserIdAndRoleId(USER, ROLE_ID)).thenReturn(true);
 
         service.assignRole(USER, ROLE_ID);
@@ -108,7 +108,7 @@ class UserRoleServiceTest {
     @Test
     void assignRole_concurrentInsertIsSwallowed() {
         when(roleRepository.findByIdAndDeletedAtIsNull(ROLE_ID)).thenReturn(Optional.of(role()));
-        when(userServiceClient.getUser(USER, null)).thenReturn(new UserDto());
+        when(userServiceClient.getUser(USER, null)).thenReturn(UserDto.builder().id(USER).build());
         when(userRoleRepository.existsByUserIdAndRoleId(USER, ROLE_ID)).thenReturn(false);
         when(userRoleRepository.save(any())).thenThrow(new DataIntegrityViolationException("duplicate"));
 

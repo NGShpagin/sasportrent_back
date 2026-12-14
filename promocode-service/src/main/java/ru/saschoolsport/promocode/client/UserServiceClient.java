@@ -3,7 +3,7 @@ package ru.saschoolsport.promocode.client;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import ru.saschoolsport.promocode.config.InternalApiKeyFeignConfig;
+import ru.saschoolsport.web.InternalApiKeyFeignConfig;
 
 import java.util.UUID;
 

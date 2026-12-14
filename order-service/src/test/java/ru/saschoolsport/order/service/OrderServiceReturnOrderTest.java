@@ -6,23 +6,14 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.SimpleTransactionStatus;
-import org.springframework.transaction.support.TransactionTemplate;
+import ru.saschoolsport.contracts.authz.PermissionCheck;
+import ru.saschoolsport.contracts.user.AccruePoints;
 import ru.saschoolsport.order.client.AuthzServiceClient;
-import ru.saschoolsport.order.client.CartServiceClient;
-import ru.saschoolsport.order.client.CatalogServiceClient;
-import ru.saschoolsport.order.client.PromocodeServiceClient;
 import ru.saschoolsport.order.client.UserServiceClient;
-import ru.saschoolsport.order.dto.AccruePointsRequest;
-import ru.saschoolsport.order.dto.AccruePointsResponse;
-import ru.saschoolsport.order.dto.PermissionCheckResponse;
-import ru.saschoolsport.order.exception.ForbiddenException;
 import ru.saschoolsport.order.entity.Order;
 import ru.saschoolsport.order.entity.OrderItem;
 import ru.saschoolsport.order.entity.OrderStatus;
+import ru.saschoolsport.order.exception.ForbiddenException;
 import ru.saschoolsport.order.repository.OrderItemRepository;
 import ru.saschoolsport.order.repository.OrderRepository;
 
@@ -49,38 +40,35 @@ class OrderServiceReturnOrderTest {
 
     @Mock OrderRepository orderRepository;
     @Mock OrderItemRepository orderItemRepository;
-    @Mock CartServiceClient cartServiceClient;
-    @Mock CatalogServiceClient catalogServiceClient;
-    @Mock PromocodeServiceClient promocodeServiceClient;
     @Mock UserServiceClient userServiceClient;
     @Mock AuthzServiceClient authzServiceClient;
 
-    OrderService service;
+    OrderRentalService service;
 
     @BeforeEach
     void setUp() {
-        service = new OrderService(
-                orderRepository,
-                orderItemRepository,
-                cartServiceClient,
-                catalogServiceClient,
-                promocodeServiceClient,
-                userServiceClient,
-                authzServiceClient,
-                new TransactionTemplate(new PlatformTransactionManager() {
-                    @Override
-                    public TransactionStatus getTransaction(TransactionDefinition definition) {
-                        return new SimpleTransactionStatus();
-                    }
+        service = new OrderRentalService(
+                orderRepository, orderItemRepository,
+                userServiceClient, authzServiceClient);
+    }
 
-                    @Override
-                    public void commit(TransactionStatus status) {
-                    }
+    @Test
+    void issueOrder_recordsTheEmployeeAndIssuesAllPlannedItems() {
+        Order order = new Order();
+        order.setOrderStatus(OrderStatus.RESERVED);
+        OrderItem item = new OrderItem();
+        item.setPlannedQuantity(3);
+        when(authzServiceClient.hasPermission(STAFF_ID, "order-service.orders.issue"))
+                .thenReturn(new PermissionCheck.Response(true));
+        when(orderRepository.findByIdForUpdate(ORDER_ID)).thenReturn(Optional.of(order));
+        when(orderItemRepository.findAllByOrder_Id(ORDER_ID)).thenReturn(List.of(item));
 
-                    @Override
-                    public void rollback(TransactionStatus status) {
-                    }
-                }));
+        service.issueOrder(ORDER_ID, STAFF_ID);
+
+        assertThat(order.getOrderStatus()).isEqualTo(OrderStatus.ISSUED);
+        assertThat(order.getActualIssuedAt()).isNotNull();
+        assertThat(order.getIssuedByEmployeeId()).isEqualTo(STAFF_ID);
+        assertThat(item.getIssuedQuantity()).isEqualTo(3);
     }
 
     @Test
@@ -89,11 +77,11 @@ class OrderServiceReturnOrderTest {
         order.setAmountToPay(new BigDecimal("85.50"));
         OrderItem item = item();
         when(authzServiceClient.hasPermission(STAFF_ID, "order-service.orders.return"))
-                .thenReturn(new PermissionCheckResponse(true));
+                .thenReturn(new PermissionCheck.Response(true));
         when(orderRepository.findByIdForUpdate(ORDER_ID)).thenReturn(Optional.of(order));
         when(orderItemRepository.findAllByOrder_Id(ORDER_ID)).thenReturn(List.of(item));
         when(userServiceClient.accruePoints(org.mockito.ArgumentMatchers.eq(OWNER_ID), org.mockito.ArgumentMatchers.any()))
-                .thenReturn(new AccruePointsResponse(12));
+                .thenReturn(new AccruePoints.Response(12));
 
         service.completeOrder(ORDER_ID, STAFF_ID);
 
@@ -102,10 +90,10 @@ class OrderServiceReturnOrderTest {
         assertThat(order.getAddedPrice()).isEqualByComparingTo("40.00");
         assertThat(order.getAccruedPoints()).isEqualTo(12);
         assertThat(item.getReturnedQuantity()).isEqualTo(2);
-        ArgumentCaptor<AccruePointsRequest> request = ArgumentCaptor.forClass(AccruePointsRequest.class);
+        ArgumentCaptor<AccruePoints.Request> request = ArgumentCaptor.forClass(AccruePoints.Request.class);
         verify(userServiceClient).accruePoints(org.mockito.ArgumentMatchers.eq(OWNER_ID), request.capture());
-        assertThat(request.getValue().getAmount()).isEqualByComparingTo("125.50");
-        assertThat(request.getValue().getOrderId()).isEqualTo(ORDER_ID);
+        assertThat(request.getValue().amount()).isEqualByComparingTo("125.50");
+        assertThat(request.getValue().orderId()).isEqualTo(ORDER_ID);
     }
 
     @Test
@@ -113,24 +101,24 @@ class OrderServiceReturnOrderTest {
         Order order = issuedOrder(Instant.now().minus(30, ChronoUnit.MINUTES));
         order.setAmountToPay(new BigDecimal("85.50"));
         when(authzServiceClient.hasPermission(STAFF_ID, "order-service.orders.return"))
-                .thenReturn(new PermissionCheckResponse(true));
+                .thenReturn(new PermissionCheck.Response(true));
         when(orderRepository.findByIdForUpdate(ORDER_ID)).thenReturn(Optional.of(order));
         when(orderItemRepository.findAllByOrder_Id(ORDER_ID)).thenReturn(List.of(item()));
         when(userServiceClient.accruePoints(org.mockito.ArgumentMatchers.eq(OWNER_ID), org.mockito.ArgumentMatchers.any()))
-                .thenReturn(new AccruePointsResponse(8));
+                .thenReturn(new AccruePoints.Response(8));
 
         service.completeOrder(ORDER_ID, STAFF_ID);
 
         assertThat(order.getAddedPrice()).isEqualByComparingTo("0.00");
-        ArgumentCaptor<AccruePointsRequest> request = ArgumentCaptor.forClass(AccruePointsRequest.class);
+        ArgumentCaptor<AccruePoints.Request> request = ArgumentCaptor.forClass(AccruePoints.Request.class);
         verify(userServiceClient).accruePoints(org.mockito.ArgumentMatchers.eq(OWNER_ID), request.capture());
-        assertThat(request.getValue().getAmount()).isEqualByComparingTo("85.50");
+        assertThat(request.getValue().amount()).isEqualByComparingTo("85.50");
     }
 
     @Test
     void completeOrder_customerIsForbidden() {
         when(authzServiceClient.hasPermission(OWNER_ID, "order-service.orders.return"))
-                .thenReturn(new PermissionCheckResponse(false));
+                .thenReturn(new PermissionCheck.Response(false));
 
         assertThatThrownBy(() -> service.completeOrder(ORDER_ID, OWNER_ID))
                 .isInstanceOf(ForbiddenException.class)
