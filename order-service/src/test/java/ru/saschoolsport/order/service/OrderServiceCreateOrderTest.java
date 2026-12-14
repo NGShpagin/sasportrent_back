@@ -146,6 +146,7 @@ class OrderServiceCreateOrderTest {
         assertThat(item.getPlannedQuantity()).isEqualTo(2);
         assertThat(item.getItemInclude()).containsEntry("itemName", "Fischer RC4 Race");
         assertThat((BigDecimal) item.getItemInclude().get("pricePerHour")).isEqualByComparingTo("10.15");
+        assertThat(item.getItemInclude()).containsEntry("imageLink", "https://s3.example/models/fischer.jpg");
 
         assertThat(response.getFixedTotalPrice()).isEqualByComparingTo("60.90");
         assertThat(response.getDiscountAmount()).isEqualByComparingTo("6.09");
@@ -294,6 +295,7 @@ class OrderServiceCreateOrderTest {
                         .itemName("Fischer RC4 Race")
                         .pricePerHour(pricePerHour)
                         .categoryId(CATEGORY_ID)
+                        .imageLink("https://s3.example/models/fischer.jpg")
                         .build()))
                 .modelsNotFound(List.of())
                 .build();

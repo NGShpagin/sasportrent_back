@@ -16,5 +16,7 @@ public class CatalogItemDto {
     private String itemName;
 
     private BigDecimal pricePerHour;
+
+    private String imageLink;
 }
 

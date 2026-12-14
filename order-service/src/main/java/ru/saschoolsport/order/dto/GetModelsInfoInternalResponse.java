@@ -29,5 +29,6 @@ public class GetModelsInfoInternalResponse {
         private String itemName;
         private BigDecimal pricePerHour;
         private UUID categoryId;
+        private String imageLink;
     }
 }

@@ -352,6 +352,7 @@ public class OrderService {
             Map<String, Object> include = new LinkedHashMap<>();
             include.put("itemName", line.model().getItemName());
             include.put("pricePerHour", line.model().getPricePerHour());
+            include.put("imageLink", line.model().getImageLink());
             item.setItemInclude(include);
             items.add(item);
         }
@@ -482,23 +483,61 @@ public class OrderService {
 
     private GetOrdersResponse toListResponse(Page<Order> page) {
         List<UUID> ids = page.getContent().stream().map(order -> order.getId()).toList();
-        Map<UUID, List<GetOrderByIdResponse.OrderItemDto>> items = ids.isEmpty()
-                ? Map.of()
-                : orderItemRepository.findAllByOrder_IdIn(ids).stream()
-                        .collect(Collectors.groupingBy(
-                                item -> item.getOrder().getId(),
-                                Collectors.mapping(this::toItemDto, Collectors.toList())));
+        List<OrderItem> orderItems = ids.isEmpty() ? List.of() : orderItemRepository.findAllByOrder_IdIn(ids);
+        Map<UUID, String> imageLinks = imageLinksFor(orderItems);
+        Map<UUID, List<GetOrderByIdResponse.OrderItemDto>> items = orderItems.stream()
+                .collect(Collectors.groupingBy(
+                        item -> item.getOrder().getId(),
+                        Collectors.mapping(
+                                item -> toItemDto(item, imageLinks.get(item.getCatalogModelId())),
+                                Collectors.toList())));
         return GetOrdersResponse.from(page, items);
     }
 
-    private GetOrderByIdResponse.OrderItemDto toItemDto(OrderItem item) {
+    private GetOrderByIdResponse.OrderItemDto toItemDto(OrderItem item, String imageLink) {
+        CatalogItemDto include = toCatalogItem(item.getItemInclude());
+        if (include.getImageLink() == null) {
+            include.setImageLink(imageLink);
+        }
         return GetOrderByIdResponse.OrderItemDto.builder()
                 .catalogModelItemId(item.getCatalogModelId())
                 .plannedQuantity(item.getPlannedQuantity())
                 .issuedQuantity(item.getIssuedQuantity() == null ? 0 : item.getIssuedQuantity())
                 .returnedQuantity(item.getReturnedQuantity() == null ? 0 : item.getReturnedQuantity())
-                .itemInclude(toCatalogItem(item.getItemInclude()))
+                .itemInclude(include)
                 .build();
+    }
+
+    private Map<UUID, String> imageLinksFor(List<OrderItem> items) {
+        List<UUID> missing = new ArrayList<>();
+        for (OrderItem item : items) {
+            if (item.getCatalogModelId() == null || hasStoredImageLink(item.getItemInclude())) {
+                continue;
+            }
+            if (!missing.contains(item.getCatalogModelId())) {
+                missing.add(item.getCatalogModelId());
+            }
+        }
+        if (missing.isEmpty()) {
+            return Map.of();
+        }
+        try {
+            GetModelsInfoInternalResponse catalog = catalogServiceClient.getModelsInfo(
+                    new GetModelsInfoInternalRequest(missing));
+            if (catalog == null || catalog.getModels() == null) {
+                return Map.of();
+            }
+            Map<UUID, String> links = new LinkedHashMap<>();
+            for (GetModelsInfoInternalResponse.ModelDto model : catalog.getModels()) {
+                if (model.getId() != null && model.getImageLink() != null && !model.getImageLink().isBlank()) {
+                    links.put(model.getId(), model.getImageLink());
+                }
+            }
+            return links;
+        } catch (RuntimeException ex) {
+            log.warn("Could not load model photos for an order: {}", ex.getMessage());
+            return Map.of();
+        }
     }
 
     @Transactional(readOnly = true)
@@ -508,8 +547,10 @@ public class OrderService {
         if (!userId.equals(order.getUserId()) && !canReadAnyOrder(userId)) {
             throw new ForbiddenException("Order belongs to another user");
         }
-        List<GetOrderByIdResponse.OrderItemDto> items = orderItemRepository.findAllByOrder_Id(orderId).stream()
-                .map(this::toItemDto)
+        List<OrderItem> orderItems = orderItemRepository.findAllByOrder_Id(orderId);
+        Map<UUID, String> imageLinks = imageLinksFor(orderItems);
+        List<GetOrderByIdResponse.OrderItemDto> items = orderItems.stream()
+                .map(item -> toItemDto(item, imageLinks.get(item.getCatalogModelId())))
                 .toList();
 
         return GetOrderByIdResponse.builder()
@@ -577,11 +618,29 @@ public class OrderService {
 
     private static CatalogItemDto toCatalogItem(Map<String, Object> include) {
         if (include == null || include.isEmpty()) {
-            return new CatalogItemDto(null, null);
+            return new CatalogItemDto(null, null, null);
         }
         return new CatalogItemDto(
                 textValue(include),
-                decimalValue(include));
+                decimalValue(include),
+                imageLinkValue(include));
+    }
+
+    private static boolean hasStoredImageLink(Map<String, Object> include) {
+        return include != null && (include.containsKey("imageLink") || include.containsKey("image_link"));
+    }
+
+    private static String imageLinkValue(Map<String, Object> include) {
+        if (include == null) {
+            return null;
+        }
+        for (String key : new String[]{"imageLink", "image_link"}) {
+            Object value = include.get(key);
+            if (value != null && !value.toString().isBlank()) {
+                return value.toString();
+            }
+        }
+        return null;
     }
 
     private static String textValue(Map<String, Object> include) {

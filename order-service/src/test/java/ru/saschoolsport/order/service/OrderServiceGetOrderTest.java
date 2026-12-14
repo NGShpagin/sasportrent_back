@@ -18,16 +18,19 @@ import ru.saschoolsport.order.client.CartServiceClient;
 import ru.saschoolsport.order.client.CatalogServiceClient;
 import ru.saschoolsport.order.client.PromocodeServiceClient;
 import ru.saschoolsport.order.client.UserServiceClient;
+import ru.saschoolsport.order.dto.GetModelsInfoInternalResponse;
 import ru.saschoolsport.order.dto.GetOrderByIdResponse;
 import ru.saschoolsport.order.dto.GetOrdersResponse;
 import ru.saschoolsport.order.dto.PermissionCheckResponse;
 import ru.saschoolsport.order.entity.Order;
+import ru.saschoolsport.order.entity.OrderItem;
 import ru.saschoolsport.order.entity.OrderStatus;
 import ru.saschoolsport.order.exception.ForbiddenException;
 import ru.saschoolsport.order.repository.OrderItemRepository;
 import ru.saschoolsport.order.repository.OrderRepository;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -138,6 +141,48 @@ class OrderServiceGetOrderTest {
         service.getMyOrders(OWNER_ID, 1, 20, "createdAt", "desc", List.of());
 
         verify(orderRepository, never()).findAllByUserIdAndOrderStatusIn(any(), any(), any());
+    }
+
+    @Test
+    void getOrderById_fillsImageLinkFromCatalogWhenTheOrderDidNotStoreOne() {
+        UUID modelId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+        OrderItem item = new OrderItem();
+        item.setCatalogModelId(modelId);
+        item.setPlannedQuantity(1);
+        item.setItemInclude(Map.of("itemName", "Bauer Supreme M5"));
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order(OWNER_ID)));
+        when(orderItemRepository.findAllByOrder_Id(ORDER_ID)).thenReturn(List.of(item));
+        when(catalogServiceClient.getModelsInfo(any())).thenReturn(GetModelsInfoInternalResponse.builder()
+                .models(List.of(GetModelsInfoInternalResponse.ModelDto.builder()
+                        .id(modelId)
+                        .imageLink("https://s3.example/models/bauer.jpg")
+                        .build()))
+                .build());
+
+        GetOrderByIdResponse response = service.getOrderById(ORDER_ID, OWNER_ID);
+
+        assertThat(response.getItems().get(0).getItemInclude().getImageLink())
+                .isEqualTo("https://s3.example/models/bauer.jpg");
+        verify(catalogServiceClient).getModelsInfo(any());
+    }
+
+    @Test
+    void getOrderById_usesTheStoredImageLink() {
+        UUID modelId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+        OrderItem item = new OrderItem();
+        item.setCatalogModelId(modelId);
+        item.setPlannedQuantity(1);
+        item.setItemInclude(Map.of(
+                "itemName", "Bauer Supreme M5",
+                "imageLink", "https://s3.example/models/stored.jpg"));
+        when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order(OWNER_ID)));
+        when(orderItemRepository.findAllByOrder_Id(ORDER_ID)).thenReturn(List.of(item));
+
+        GetOrderByIdResponse response = service.getOrderById(ORDER_ID, OWNER_ID);
+
+        assertThat(response.getItems().get(0).getItemInclude().getImageLink())
+                .isEqualTo("https://s3.example/models/stored.jpg");
+        verify(catalogServiceClient, never()).getModelsInfo(any());
     }
 
     @Test
