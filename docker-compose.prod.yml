@@ -7,11 +7,9 @@
 #   docker compose -f docker-compose.prod.yml up -d --build
 #   docker compose -f docker-compose.prod.yml --profile stubs up -d
 #
-# Images are built locally by default (saschoolsport/<service>:latest). CI (.github/workflows/ci-cd.yml)
-# publishes them to GHCR and deploys with IMAGE_PREFIX=ghcr.io/<owner>/saschoolsport IMAGE_TAG=<git sha>,
-# using `pull` + `up -d --no-build` instead of building on the server.
-# CI also copies postgres and caddy into that same GHCR path and sets POSTGRES_IMAGE / CADDY_IMAGE,
-# so the server never pulls those from Docker Hub.
+# CI records the deployed revision and individual service tags in .env.versions.
+# On the server use docker compose --env-file .env --env-file .env.versions -f docker-compose.prod.yml ...
+# Local builds still support IMAGE_TAG and the module Dockerfiles.
 #
 # docker-compose.yml stays the "databases only" file for local development and the e2e scripts.
 
@@ -29,6 +27,7 @@ x-healthcheck: &healthcheck-base
   timeout: 3s
   retries: 12
   start_period: 60s
+  start_interval: 3s
 
 services:
   # ---------- database: one Postgres, one schema + login role per service (port 5432 open for readonly workshop access) ----------
@@ -65,7 +64,7 @@ services:
   eureka-server:
     <<: *service
     build: { context: ., dockerfile: eureka-server/Dockerfile }
-    image: ${IMAGE_PREFIX:-saschoolsport}/eureka-server:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:-saschoolsport}/eureka-server:${EUREKA_SERVER_TAG:-${IMAGE_TAG:-latest}}
     mem_limit: 384m
     healthcheck:
       <<: *healthcheck-base
@@ -75,7 +74,7 @@ services:
   user-service:
     <<: *service
     build: { context: ., dockerfile: user-service/Dockerfile }
-    image: ${IMAGE_PREFIX:-saschoolsport}/user-service:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:-saschoolsport}/user-service:${USER_SERVICE_TAG:-${IMAGE_TAG:-latest}}
     mem_limit: 384m
     environment:
       <<: *service-env
@@ -95,7 +94,7 @@ services:
   authz-service:
     <<: *service
     build: { context: ., dockerfile: authz-service/Dockerfile }
-    image: ${IMAGE_PREFIX:-saschoolsport}/authz-service:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:-saschoolsport}/authz-service:${AUTHZ_SERVICE_TAG:-${IMAGE_TAG:-latest}}
     mem_limit: 384m
     environment:
       <<: *service-env
@@ -114,7 +113,7 @@ services:
   auth-service:
     <<: *service
     build: { context: ., dockerfile: auth-service/Dockerfile }
-    image: ${IMAGE_PREFIX:-saschoolsport}/auth-service:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:-saschoolsport}/auth-service:${AUTH_SERVICE_TAG:-${IMAGE_TAG:-latest}}
     mem_limit: 384m
     environment:
       <<: *service-env
@@ -125,8 +124,7 @@ services:
     depends_on:
       db: { condition: service_healthy }
       eureka-server: { condition: service_healthy }
-      user-service: { condition: service_healthy }
-      authz-service: { condition: service_healthy }
+      # Auth calls user-service only when handling requests. Gateway waits for all three.
     healthcheck:
       <<: *healthcheck-base
       test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
@@ -134,7 +132,7 @@ services:
   cart-service:
     <<: *service
     build: { context: ., dockerfile: cart-service/Dockerfile }
-    image: ${IMAGE_PREFIX:-saschoolsport}/cart-service:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:-saschoolsport}/cart-service:${CART_SERVICE_TAG:-${IMAGE_TAG:-latest}}
     mem_limit: 384m
     environment:
       <<: *service-env
@@ -151,7 +149,7 @@ services:
   order-service:
     <<: *service
     build: { context: ., dockerfile: order-service/Dockerfile }
-    image: ${IMAGE_PREFIX:-saschoolsport}/order-service:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:-saschoolsport}/order-service:${ORDER_SERVICE_TAG:-${IMAGE_TAG:-latest}}
     mem_limit: 384m
     environment:
       <<: *service-env
@@ -168,7 +166,7 @@ services:
   promocode-service:
     <<: *service
     build: { context: ., dockerfile: promocode-service/Dockerfile }
-    image: ${IMAGE_PREFIX:-saschoolsport}/promocode-service:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:-saschoolsport}/promocode-service:${PROMOCODE_SERVICE_TAG:-${IMAGE_TAG:-latest}}
     mem_limit: 384m
     environment:
       <<: *service-env
@@ -185,7 +183,7 @@ services:
   catalog-service:
     <<: *service
     build: { context: ., dockerfile: catalog-service/Dockerfile }
-    image: ${IMAGE_PREFIX:-saschoolsport}/catalog-service:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:-saschoolsport}/catalog-service:${CATALOG_SERVICE_TAG:-${IMAGE_TAG:-latest}}
     mem_limit: 384m
     environment:
       <<: *service-env
@@ -209,7 +207,7 @@ services:
   api-gateway:
     <<: *service
     build: { context: ., dockerfile: api-gateway/Dockerfile }
-    image: ${IMAGE_PREFIX:-saschoolsport}/api-gateway:${IMAGE_TAG:-latest}
+    image: ${IMAGE_PREFIX:-saschoolsport}/api-gateway:${API_GATEWAY_TAG:-${IMAGE_TAG:-latest}}
     mem_limit: 384m
     environment:
       <<: *service-env

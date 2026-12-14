@@ -1,23 +1,10 @@
-# CI/CD:
-#   pull request / push -> unit tests
-#   push to main        -> build + push Docker images to GHCR -> deploy to the server over SSH
-#
-# One-time setup (Settings -> Environments -> "production"; add required reviewers there if you
-# want a manual approval before every deploy). Environment secrets:
-#   DEPLOY_HOST         server address
-#   DEPLOY_USER         ssh user (must be allowed to run docker)
-#   DEPLOY_SSH_KEY      private key of a dedicated deploy key (ssh-keygen -t ed25519)
-#   DEPLOY_KNOWN_HOSTS  output of `ssh-keyscan -t ed25519 <host>` (pins the host key, no TOFU)
-#   DEPLOY_PATH         directory on the server, e.g. /opt/saschoolsport (holds the real .env)
-# The server needs Docker + the compose plugin. .env is never uploaded by CI; on deploy we only
-# append any missing required keys (generated on the server), never overwrite existing values.
-
 name: ci-cd
-
 on:
   pull_request:
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,20 +14,122 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      services: ${{ steps.plan.outputs.services }}
+      base: ${{ steps.plan.outputs.base }}
+      config: ${{ steps.plan.outputs.config }}
+      vendor: ${{ steps.plan.outputs.vendor }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: python3 -B .github/ci/test_plan.py
+      - name: Compare with last successful main release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME == push ]]; then
+            BASE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-cd.yml/runs?branch=main&status=success&per_page=100" \
+              --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | max_by(.updated_at) | .head_sha // empty')
+            export BASE
+          fi
+          python3 .github/ci/plan.py
+      - name: Validate deployment scripts and Compose
+        run: |
+          bash -n .github/ci/release.sh
+          bash .github/ci/test-release.sh
+          sed -nE 's/.*\$\{([A-Z_]+):\?.*/\1=test/p' docker-compose.prod.yml > "$RUNNER_TEMP/compose.env"
+          docker compose --env-file "$RUNNER_TEMP/compose.env" -f docker-compose.prod.yml config -q
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: '25'
           cache: maven
-      - run: mvn -B -ntp verify
+      - run: mvn -B -ntp -T 1C verify
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && contains(fromJSON(steps.plan.outputs.services), 'api-gateway')
+        with:
+          name: jar-api-gateway
+          path: api-gateway/target/api-gateway-*.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && contains(fromJSON(steps.plan.outputs.services), 'auth-service')
+        with:
+          name: jar-auth-service
+          path: auth-service/target/auth-service-*.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && contains(fromJSON(steps.plan.outputs.services), 'authz-service')
+        with:
+          name: jar-authz-service
+          path: authz-service/target/authz-service-*.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && contains(fromJSON(steps.plan.outputs.services), 'cart-service')
+        with:
+          name: jar-cart-service
+          path: cart-service/target/cart-service-*.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && contains(fromJSON(steps.plan.outputs.services), 'catalog-service')
+        with:
+          name: jar-catalog-service
+          path: catalog-service/target/catalog-service-*.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && contains(fromJSON(steps.plan.outputs.services), 'eureka-server')
+        with:
+          name: jar-eureka-server
+          path: eureka-server/target/eureka-server-*.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && contains(fromJSON(steps.plan.outputs.services), 'order-service')
+        with:
+          name: jar-order-service
+          path: order-service/target/order-service-*.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && contains(fromJSON(steps.plan.outputs.services), 'promocode-service')
+        with:
+          name: jar-promocode-service
+          path: promocode-service/target/promocode-service-*.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@v6
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && contains(fromJSON(steps.plan.outputs.services), 'user-service')
+        with:
+          name: jar-user-service
+          path: user-service/target/user-service-*.jar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
 
   images:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.verify.outputs.services != '[]'
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -48,30 +137,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service:
-          - eureka-server
-          - api-gateway
-          - user-service
-          - auth-service
-          - authz-service
-          - catalog-service
-          - cart-service
-          - order-service
-          - promocode-service
+        service: ${{ fromJSON(needs.verify.outputs.services) }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: jar-${{ matrix.service }}
+          path: image
+      - name: Prepare runtime image
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/saschoolsport/$SERVICE" >> "$GITHUB_ENV"
+          port=$(awk '/^EXPOSE / {print $2}' "$SERVICE/Dockerfile")
+          [[ $port =~ ^[0-9]+$ ]]
+          echo "PORT=$port" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Image name (GHCR requires lowercase)
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/saschoolsport/${{ matrix.service }}" >> "$GITHUB_ENV"
       - uses: docker/build-push-action@v7
         with:
-          context: .
-          file: ${{ matrix.service }}/Dockerfile
+          context: image
+          file: .github/ci/Dockerfile
+          build-args: PORT=${{ env.PORT }}
           push: true
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
@@ -79,211 +170,52 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
-  # Postgres and Caddy are not built here. Copy them to GHCR so deploy does not call Docker Hub
-  # (auth.docker.io TLS timeouts fail the pull on the server).
-  vendor-images:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: test
-    runs-on: ubuntu-latest
+  vendor:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.verify.outputs.vendor == 'true'
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: postgres
-            source: postgres:17-alpine
-            tag: 17-alpine
-          - name: caddy
-            source: caddy:2-alpine
-            tag: 2-alpine
-    steps:
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Copy image to GHCR
-        run: |
-          dest="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/saschoolsport/${{ matrix.name }}:${{ matrix.tag }}"
-          for attempt in 1 2 3; do
-            docker buildx imagetools create --tag "$dest" "${{ matrix.source }}" && exit 0
-            echo "mirror attempt $attempt failed"
-            sleep $((attempt * 10))
-          done
-          exit 1
+    uses: ./.github/workflows/vendor-images.yml
 
   deploy:
-    needs: [images, vendor-images]
+    needs: [verify, images, vendor]
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+          && needs.verify.result == 'success'
+          && (needs.images.result == 'success' || (needs.images.result == 'skipped' && needs.verify.outputs.services == '[]'))
+          && (needs.vendor.result == 'success' || (needs.vendor.result == 'skipped' && needs.verify.outputs.vendor == 'false')) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: production
     permissions:
       contents: read
       packages: read
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
-      - name: Prepare SSH
+      - name: Reject stale releases
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - name: Stage and deploy
         env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          REGISTRY_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.verify.outputs.base }}
+          SERVICES: ${{ join(fromJSON(needs.verify.outputs.services), ' ') }}
+          CONFIG: ${{ needs.verify.outputs.config }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-      - name: Copy compose file and Caddyfile
-        env:
-          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-        run: |
-          SSH="ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes"
-          $SSH "$TARGET" "mkdir -p '$DEPLOY_PATH/deploy/db'"
-          scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes docker-compose.prod.yml "$TARGET:$DEPLOY_PATH/"
-          scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes deploy/Caddyfile "$TARGET:$DEPLOY_PATH/deploy/"
-          # schemas/roles are created by this script on the first start with an empty Postgres volume
-          scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes deploy/db/init-schemas.sh "$TARGET:$DEPLOY_PATH/deploy/db/"
-          # idempotent role/schema fix-ups for services added after the volume already existed
-          scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes deploy/ensure-schemas.sh "$TARGET:$DEPLOY_PATH/deploy/"
-      - name: Ensure required .env keys
-        env:
-          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-        run: |
-          # Append only missing keys required by docker-compose.prod.yml. Never overwrite.
-          # Values are generated on the server so secrets never transit through the workflow logs.
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET" \
-            "DEPLOY_PATH='$DEPLOY_PATH' bash -s" <<'EOF'
-          set -euo pipefail
-          cd "$DEPLOY_PATH"
-          touch .env
-          chmod 600 .env
-
-          has_key() { grep -qE "^$1=" .env; }
-
-          # usage: ensure_key KEY [generator-command...]
-          ensure_key() {
-            local key="$1"; shift
-            if has_key "$key"; then
-              return 0
-            fi
-            local value
-            value="$("$@")"
-            printf '%s=%s\n' "$key" "$value" >> .env
-            echo "appended missing $key"
-          }
-
-          ensure_key DB_ADMIN_PASSWORD     openssl rand -base64 24
-          ensure_key USERS_DB_PASSWORD     openssl rand -base64 24
-          ensure_key AUTH_DB_PASSWORD      openssl rand -base64 24
-          ensure_key AUTHZ_DB_PASSWORD     openssl rand -base64 24
-          ensure_key CART_DB_PASSWORD      openssl rand -base64 24
-          ensure_key ORDER_DB_PASSWORD     openssl rand -base64 24
-          ensure_key PROMOCODE_DB_PASSWORD openssl rand -base64 24
-          ensure_key CATALOG_DB_PASSWORD   openssl rand -base64 24
-          ensure_key READONLY_DB_PASSWORD  openssl rand -base64 24
-          ensure_key INTERNAL_API_KEY      openssl rand -hex 32
-          ensure_key JWT_SECRET            openssl rand -base64 48
-          ensure_key ADMIN_PASSWORD        openssl rand -base64 18
-          EOF
-      - name: Write S3 credentials
-        env:
-          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
-          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
-        run: |
-          if [ -z "$S3_ACCESS_KEY" ] || [ -z "$S3_SECRET_KEY" ]; then
-            echo "S3_ACCESS_KEY or S3_SECRET_KEY is unset; server .env left unchanged"
-            exit 0
-          fi
-          # base64 keeps the values out of the remote shell quoting; do not print them
-          access_b64="$(printf '%s' "$S3_ACCESS_KEY" | base64 -w 0)"
-          secret_b64="$(printf '%s' "$S3_SECRET_KEY" | base64 -w 0)"
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET" \
-            "DEPLOY_PATH='$DEPLOY_PATH' ACCESS_B64='$access_b64' SECRET_B64='$secret_b64' bash -s" <<'EOF'
-          set -euo pipefail
-          cd "$DEPLOY_PATH"
-          touch .env
-          chmod 600 .env
-          access="$(printf '%s' "$ACCESS_B64" | base64 -d)"
-          secret="$(printf '%s' "$SECRET_B64" | base64 -d)"
-          upsert() {
-            local key="$1" value="$2" tmp
-            tmp="$(mktemp)"
-            grep -vE "^${key}=" .env > "$tmp" || true
-            printf '%s=%s\n' "$key" "$value" >> "$tmp"
-            mv "$tmp" .env
-            chmod 600 .env
-          }
-          upsert S3_ACCESS_KEY "$access"
-          upsert S3_SECRET_KEY "$secret"
-          echo "updated S3 credentials"
-          EOF
-      - name: Pull images and restart
-        env:
-          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          REGISTRY_USER: ${{ github.actor }}
-          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PREFIX="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/saschoolsport"
-          # the registry token is short-lived (this job only), so it travels on stdin, not in argv
-          printf '%s' "$REGISTRY_TOKEN" | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET" \
-            "set -e; cd '$DEPLOY_PATH'
-             docker login ghcr.io -u '$REGISTRY_USER' --password-stdin
-             export IMAGE_PREFIX='$PREFIX' IMAGE_TAG='$GITHUB_SHA' \
-               POSTGRES_IMAGE='$PREFIX/postgres:17-alpine' \
-               CADDY_IMAGE='$PREFIX/caddy:2-alpine'
-             docker compose -f docker-compose.prod.yml pull
-             docker compose -f docker-compose.prod.yml up -d --no-build --remove-orphans db
-             # wait until Postgres accepts connections, then ensure roles/schemas for services
-             # added after the data volume was first created (init-schemas.sh will not re-run)
-             for i in \$(seq 1 30); do
-               docker compose -f docker-compose.prod.yml exec -T db \
-                 pg_isready -U postgres -d saschoolsport && break
-               sleep 2
-             done
-             docker compose -f docker-compose.prod.yml exec -T db \
-               bash < deploy/ensure-schemas.sh
-             # up waits on service_healthy and prints nothing while it waits. A crash loop
-             # (restart: unless-stopped) never settles, so cap the wait and keep a heartbeat.
-             (
-               while true; do
-                 sleep 20
-                 echo '---- still waiting ----'
-                 docker compose -f docker-compose.prod.yml ps --format '{{.Service}} {{.Status}}' || true
-               done
-             ) &
-             progress_pid=\$!
-             set +e
-             timeout 600 docker compose -f docker-compose.prod.yml up -d --no-build --remove-orphans
-             code=\$?
-             set -e
-             kill "\$progress_pid" 2>/dev/null || true
-             wait "\$progress_pid" 2>/dev/null || true
-             if [ "\$code" -ne 0 ]; then
-               echo "compose up exited \$code"
-               docker compose -f docker-compose.prod.yml ps || true
-               docker compose -f docker-compose.prod.yml logs --tail 80 || true
-               exit "\$code"
-             fi
-             docker logout ghcr.io
-             docker image prune -f"
-      - name: Wait until the stack is healthy
-        env:
-          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-        run: |
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET" "cd '$DEPLOY_PATH'
-            export IMAGE_TAG='$GITHUB_SHA'
-            for i in \$(seq 1 36); do
-              bad=\$(docker compose -f docker-compose.prod.yml ps --format '{{.Service}} {{.Health}}' | awk '\$2!=\"healthy\" && \$2!=\"\"' || true)
-              [ -z \"\$bad\" ] && echo 'all services healthy' && exit 0
-              echo \"waiting: \$bad\"; sleep 10
-            done
-            docker compose -f docker-compose.prod.yml ps; exit 1"
+          remote=(ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET")
+          stage=".release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          tar czf - docker-compose.prod.yml deploy .github/ci/release.sh |
+            "${remote[@]}" "mkdir -p '$DEPLOY_PATH/$stage' && cd '$DEPLOY_PATH/$stage' && tar xzf -"
+          prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/saschoolsport"
+          printf '%s\n' "$REGISTRY_TOKEN" "$S3_ACCESS_KEY" "$S3_SECRET_KEY" |
+            "${remote[@]}" "cd '$DEPLOY_PATH' && bash '$stage/.github/ci/release.sh' '$stage' '$GITHUB_SHA' '$BASE' '$prefix' '$GITHUB_ACTOR' '$CONFIG' $SERVICES"

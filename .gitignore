@@ -50,3 +50,6 @@ id_ed25519*
 id_rsa*
 *.pem
 *.key
+
+.env.versions
+.github/ci/__pycache__/
