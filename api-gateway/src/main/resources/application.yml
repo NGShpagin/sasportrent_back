@@ -10,8 +10,9 @@ spring:
       - "optional:file:../.env[.properties]"
   application:
     name: api-gateway
-  codec:
-    max-in-memory-size: 8MB
+  http:
+    codecs:
+      max-in-memory-size: 8MB
   cloud:
     gateway:
       server:

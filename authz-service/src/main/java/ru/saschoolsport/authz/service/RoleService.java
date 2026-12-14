@@ -135,7 +135,7 @@ public class RoleService {
         role.getPermissions().addAll(found);
         roleRepository.save(role);
 
-        Set<Long> foundIds = found.stream().map(UserPermission::getId).collect(java.util.stream.Collectors.toSet());
+        Set<Long> foundIds = found.stream().map(permission -> permission.getId()).collect(java.util.stream.Collectors.toSet());
         return permissionIds.stream().filter(id -> !foundIds.contains(id)).toList();
     }
 

@@ -57,11 +57,11 @@ class ModelServiceAvailabilityTest {
         CheckModelAvailability.Response response = service.checkModelAvailability(
                 List.of(AVAILABLE_ID, MISSING_ID, GLOBAL_ID, POINT_ID), PICKUP_ID);
 
-        assertThat(response.getAvailable()).extracting(CheckModelAvailability.AvailableModel::getModelId)
+        assertThat(response.getAvailable()).extracting(model -> model.getModelId())
                 .containsExactly(AVAILABLE_ID);
-        assertThat(response.getUnavailable()).extracting(CheckModelAvailability.UnavailableModel::getModelId)
+        assertThat(response.getUnavailable()).extracting(model -> model.getModelId())
                 .containsExactly(MISSING_ID, GLOBAL_ID, POINT_ID);
-        assertThat(response.getUnavailable()).extracting(CheckModelAvailability.UnavailableModel::getMessage)
+        assertThat(response.getUnavailable()).extracting(model -> model.getMessage())
                 .containsExactly("not found", "global unavailable", "unavailable at point");
     }
 

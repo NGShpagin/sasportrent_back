@@ -130,7 +130,7 @@ public class AuthorizationController {
     public ResponseEntity<List<String>> getUserPermissionNames(@RequestParam(value = "user_id") UUID userId) {
         return ResponseEntity.ok(permissionService.getPermissions(userId, null, "name", "asc")
                 .stream()
-                .map(UserPermission::getName)
+                .map(permission -> permission.getName())
                 .toList());
     }
 

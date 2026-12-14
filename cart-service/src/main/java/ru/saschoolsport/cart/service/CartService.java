@@ -119,7 +119,7 @@ public class CartService {
 
     private Map<UUID, GetModelsInfoInternalResponse.ModelDto> loadModels(List<CartItem> cartItems) {
         List<UUID> modelIds = cartItems.stream()
-                .map(CartItem::getEquipmentId)
+                .map(item -> item.getEquipmentId())
                 .distinct()
                 .toList();
         if (modelIds.isEmpty()) {
@@ -133,7 +133,7 @@ public class CartService {
         return info.getModels().stream()
                 .filter(model -> model.getId() != null)
                 .collect(Collectors.toMap(
-                        GetModelsInfoInternalResponse.ModelDto::getId,
+                        model -> model.getId(),
                         Function.identity(),
                         (left, right) -> left));
     }

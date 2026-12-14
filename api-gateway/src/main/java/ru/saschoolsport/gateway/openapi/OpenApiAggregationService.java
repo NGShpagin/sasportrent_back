@@ -83,7 +83,7 @@ public class OpenApiAggregationService {
         }
         return Flux.fromIterable(services)
                 .flatMap(this::fetch)
-                .collectMap(OpenApiAggregator.ServiceSpec::name)
+                .collectMap(spec -> spec.name())
                 .flatMap(byName -> {
                     List<OpenApiAggregator.ServiceSpec> ordered = inConfiguredOrder(services, byName);
                     if (ordered.isEmpty()) {

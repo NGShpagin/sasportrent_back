@@ -91,14 +91,14 @@ class AuthzRepositoriesTest {
         List<UserPermission> perms = permissionRepository.findPermissionsByUserId(
                 alice, JpaSort.unsafe(Sort.Direction.DESC, "p.name"));
 
-        assertThat(perms).extracting(UserPermission::getName).containsExactly("users:read", "courses:read");
+        assertThat(perms).extracting(permission -> permission.getName()).containsExactly("users:read", "courses:read");
     }
 
     @Test
     void findActiveByUserIdWithPermissions_fetchesPermissionsAndSkipsDeletedRoles() {
         List<Role> roles = roleRepository.findActiveByUserIdWithPermissions(alice);
 
-        assertThat(roles).extracting(Role::getCode).containsExactly("ROLE_ACTIVE");
+        assertThat(roles).extracting(role -> role.getCode()).containsExactly("ROLE_ACTIVE");
         // permissions are usable outside a session => they were fetched by the query
         assertThat(roles.get(0).getPermissions()).hasSize(2);
     }

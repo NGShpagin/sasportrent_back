@@ -76,8 +76,8 @@ public class SecurityConfig {
         ).toArray(String[]::new);
 
         return http
-                .csrf(ServerHttpSecurity.CsrfSpec::disable)
-                .logout(ServerHttpSecurity.LogoutSpec::disable)
+                .csrf(csrf -> csrf.disable())
+                .logout(logout -> logout.disable())
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(allPublicPatterns).permitAll()
                         .pathMatchers("/api/v1/me/**").authenticated()

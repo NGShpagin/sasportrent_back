@@ -101,7 +101,7 @@ public class ModelService {
         if (pickupPointId == null) {
             return null;
         }
-        List<UUID> ids = models.stream().map(Model::getId).filter(Objects::nonNull).toList();
+        List<UUID> ids = models.stream().map(model -> model.getId()).filter(Objects::nonNull).toList();
         Map<UUID, ModelPickupPoint> links = ids.isEmpty()
                 ? Map.of()
                 : modelPickupPointRepository.findByModelIdsAndPickupPointId(ids, pickupPointId).stream()
@@ -203,7 +203,7 @@ public class ModelService {
         }
 
         Map<UUID, Model> foundById = modelRepository.findActiveByIds(requested).stream()
-                .collect(Collectors.toMap(Model::getId, Function.identity()));
+                .collect(Collectors.toMap(model -> model.getId(), Function.identity()));
         List<Model> found = requested.stream()
                 .map(foundById::get)
                 .filter(Objects::nonNull)
@@ -215,7 +215,7 @@ public class ModelService {
     }
 
     private Map<UUID, String> imageLinks(Collection<Model> models) {
-        List<UUID> ids = models.stream().map(Model::getId).filter(Objects::nonNull).distinct().toList();
+        List<UUID> ids = models.stream().map(model -> model.getId()).filter(Objects::nonNull).distinct().toList();
         if (ids.isEmpty()) {
             return Map.of();
         }
@@ -246,7 +246,7 @@ public class ModelService {
         }
 
         Map<UUID, Model> foundById = modelRepository.findActiveByIds(requested).stream()
-                .collect(Collectors.toMap(Model::getId, Function.identity()));
+                .collect(Collectors.toMap(model -> model.getId(), Function.identity()));
         Map<UUID, ModelPickupPoint> links = modelPickupPointRepository
                 .findByModelIdsAndPickupPointId(requested, pickupPointId).stream()
                 .filter(link -> link.getModel() != null && link.getModel().getId() != null)

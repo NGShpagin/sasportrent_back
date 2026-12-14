@@ -190,6 +190,40 @@ jobs:
           ensure_key JWT_SECRET            openssl rand -base64 48
           ensure_key ADMIN_PASSWORD        openssl rand -base64 18
           EOF
+      - name: Write S3 credentials
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          if [ -z "$S3_ACCESS_KEY" ] || [ -z "$S3_SECRET_KEY" ]; then
+            echo "S3_ACCESS_KEY or S3_SECRET_KEY is unset; server .env left unchanged"
+            exit 0
+          fi
+          # base64 keeps the values out of the remote shell quoting; do not print them
+          access_b64="$(printf '%s' "$S3_ACCESS_KEY" | base64 -w 0)"
+          secret_b64="$(printf '%s' "$S3_SECRET_KEY" | base64 -w 0)"
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET" \
+            "DEPLOY_PATH='$DEPLOY_PATH' ACCESS_B64='$access_b64' SECRET_B64='$secret_b64' bash -s" <<'EOF'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          touch .env
+          chmod 600 .env
+          access="$(printf '%s' "$ACCESS_B64" | base64 -d)"
+          secret="$(printf '%s' "$SECRET_B64" | base64 -d)"
+          upsert() {
+            local key="$1" value="$2" tmp
+            tmp="$(mktemp)"
+            grep -vE "^${key}=" .env > "$tmp" || true
+            printf '%s=%s\n' "$key" "$value" >> "$tmp"
+            mv "$tmp" .env
+            chmod 600 .env
+          }
+          upsert S3_ACCESS_KEY "$access"
+          upsert S3_SECRET_KEY "$secret"
+          echo "updated S3 credentials"
+          EOF
       - name: Pull images and restart
         env:
           TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}

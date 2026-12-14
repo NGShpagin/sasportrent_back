@@ -481,7 +481,7 @@ public class OrderService {
     }
 
     private GetOrdersResponse toListResponse(Page<Order> page) {
-        List<UUID> ids = page.getContent().stream().map(Order::getId).toList();
+        List<UUID> ids = page.getContent().stream().map(order -> order.getId()).toList();
         Map<UUID, List<GetOrderByIdResponse.OrderItemDto>> items = ids.isEmpty()
                 ? Map.of()
                 : orderItemRepository.findAllByOrder_IdIn(ids).stream()

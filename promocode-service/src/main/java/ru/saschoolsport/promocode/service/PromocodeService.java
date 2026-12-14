@@ -120,8 +120,8 @@ public class PromocodeService {
 
         List<UsePromocodeResponse.Line> discounted = discountLines(promocode, request.getLines());
         BigDecimal discountAmount = discounted.stream()
-                .map(UsePromocodeResponse.Line::getDiscountAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(line -> line.getDiscountAmount())
+                .reduce(BigDecimal.ZERO, (left, right) -> left.add(right));
         return new UsePromocodeResponse(promocode.getId(), promocode.getPercent(), discountAmount, discounted);
     }
 
@@ -142,7 +142,7 @@ public class PromocodeService {
         }
         Integer itemCount = intCondition(promocode.getConditions(), "itemCount");
         if (itemCount != null) {
-            int quantity = eligible.stream().mapToInt(UsePromocodeRequest.Line::getQuantity).sum();
+            int quantity = eligible.stream().mapToInt(line -> line.getQuantity()).sum();
             if (quantity < itemCount) {
                 throw new IllegalArgumentException("Promocode requires at least " + itemCount + " items");
             }
@@ -150,8 +150,8 @@ public class PromocodeService {
         BigDecimal minSum = decimalCondition(promocode.getConditions(), "minSum");
         if (minSum != null) {
             BigDecimal sum = eligible.stream()
-                    .map(UsePromocodeRequest.Line::getLineAmount)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    .map(line -> line.getLineAmount())
+                    .reduce(BigDecimal.ZERO, (left, right) -> left.add(right));
             if (sum.compareTo(minSum) < 0) {
                 throw new IllegalArgumentException("Promocode requires a minimum amount of " + minSum.toPlainString());
             }
