@@ -1,5 +1,6 @@
 package ru.saschoolsport.user.service;
 
+import feign.FeignException;
 import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -12,12 +13,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.saschoolsport.contracts.cart.CreateCart;
+import ru.saschoolsport.contracts.order.GetOrderNumbers;
 import ru.saschoolsport.contracts.user.AccruePoints;
 import ru.saschoolsport.contracts.user.RestorePoints;
 import ru.saschoolsport.contracts.user.SpendPoints;
 import ru.saschoolsport.contracts.user.UserDto;
 import ru.saschoolsport.user.client.AuthzServiceClient;
 import ru.saschoolsport.user.client.CartServiceClient;
+import ru.saschoolsport.user.client.OrderServiceClient;
 import ru.saschoolsport.user.dto.*;
 import ru.saschoolsport.user.entity.BalanceHistory;
 import ru.saschoolsport.user.entity.BalanceTransactionType;
@@ -30,8 +33,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -50,8 +56,8 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final CartServiceClient cartServiceClient;
     private final AuthzServiceClient authzServiceClient;
+    private final OrderServiceClient orderServiceClient;
 
-    @Transactional(readOnly = true)
     public GetBalanceHistory.Response getMyBalanceHistory(UUID userId, GetBalanceHistory.Request request) {
         int page = request.page();
         int size = request.size();
@@ -63,7 +69,24 @@ public class UserService {
         }
         findActiveUserById(userId);
         Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.DESC, "createdAt", "operationId"));
-        return GetBalanceHistory.Response.from(balanceHistoryRepository.findAllByUser_Id(userId, pageable));
+        Page<BalanceHistory> history = balanceHistoryRepository.findAllByUser_Id(userId, pageable);
+        Set<UUID> orderIds = history.stream()
+                .map(BalanceHistory::getOrderId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return GetBalanceHistory.Response.from(history, orderNumbers(userId, orderIds));
+    }
+
+    private Map<UUID, String> orderNumbers(UUID userId, Set<UUID> orderIds) {
+        if (orderIds.isEmpty()) {
+            return Map.of();
+        }
+        try {
+            return orderServiceClient.getOrderNumbers(new GetOrderNumbers.Request(userId, orderIds)).numbers();
+        } catch (FeignException e) {
+            log.warn("Order numbers unavailable for balance history (status {})", e.status());
+            return Map.of();
+        }
     }
 
     @Transactional(readOnly = true)

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.saschoolsport.contracts.authz.PermissionCheck;
 import ru.saschoolsport.contracts.catalog.GetModelsInfo;
+import ru.saschoolsport.contracts.order.GetOrderNumbers;
 import ru.saschoolsport.order.client.AuthzServiceClient;
 import ru.saschoolsport.order.client.CatalogServiceClient;
 import ru.saschoolsport.order.dto.GetOrderById;
@@ -46,6 +47,13 @@ public class OrderQueryService {
     private final AuthzServiceClient authzServiceClient;
 
     private static final String READ_ANY_ORDER = "order-service.orders.read";
+
+    @Transactional(readOnly = true)
+    public GetOrderNumbers.Response getOrderNumbers(GetOrderNumbers.Request request) {
+        var numbers = orderRepository.findByUserIdAndIdIn(request.userId(), request.orderIds()).stream()
+                .collect(Collectors.toMap(OrderRepository.OrderNumber::id, OrderRepository.OrderNumber::orderNumber));
+        return new GetOrderNumbers.Response(numbers);
+    }
 
     @Transactional(readOnly = true)
     public GetOrders.Response getOrders(GetOrders.Request request) {

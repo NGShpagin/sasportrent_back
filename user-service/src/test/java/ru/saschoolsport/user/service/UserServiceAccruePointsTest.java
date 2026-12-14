@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import ru.saschoolsport.contracts.user.AccruePoints;
 import ru.saschoolsport.user.client.AuthzServiceClient;
 import ru.saschoolsport.user.client.CartServiceClient;
+import ru.saschoolsport.user.client.OrderServiceClient;
 import ru.saschoolsport.user.dto.Register;
 import ru.saschoolsport.user.dto.UpdateProfile;
 import ru.saschoolsport.user.dto.UserProfileDto;
@@ -42,13 +43,14 @@ class UserServiceAccruePointsTest {
     @Mock PasswordEncoder passwordEncoder;
     @Mock CartServiceClient cartServiceClient;
     @Mock AuthzServiceClient authzServiceClient;
+    @Mock OrderServiceClient orderServiceClient;
 
     UserService service;
 
     @BeforeEach
     void setUp() {
         service = new UserService(
-                userRepository, balanceHistoryRepository, passwordEncoder, cartServiceClient, authzServiceClient);
+                userRepository, balanceHistoryRepository, passwordEncoder, cartServiceClient, authzServiceClient, orderServiceClient);
     }
 
     @Test

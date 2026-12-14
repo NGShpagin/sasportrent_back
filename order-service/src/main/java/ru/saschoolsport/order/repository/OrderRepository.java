@@ -11,10 +11,16 @@ import ru.saschoolsport.order.entity.Order;
 import ru.saschoolsport.order.entity.OrderStatus;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface OrderRepository extends JpaRepository<Order, UUID> {
+
+    record OrderNumber(UUID id, String orderNumber) {
+    }
+
+    List<OrderNumber> findByUserIdAndIdIn(UUID userId, Collection<UUID> ids);
 
     Page<Order> findByOrderNumberIn(Collection<String> numbers, Pageable pageable);
 

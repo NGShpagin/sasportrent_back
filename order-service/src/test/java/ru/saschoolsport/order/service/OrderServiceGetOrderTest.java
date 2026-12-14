@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import ru.saschoolsport.contracts.authz.PermissionCheck;
 import ru.saschoolsport.contracts.catalog.GetModelsInfo;
+import ru.saschoolsport.contracts.order.GetOrderNumbers;
 import ru.saschoolsport.order.client.AuthzServiceClient;
 import ru.saschoolsport.order.client.CatalogServiceClient;
 import ru.saschoolsport.order.dto.GetOrderById;
@@ -26,6 +27,7 @@ import ru.saschoolsport.order.repository.OrderRepository;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,6 +58,18 @@ class OrderServiceGetOrderTest {
         service = new OrderQueryService(
                 orderRepository, orderItemRepository,
                 catalogServiceClient, authzServiceClient);
+    }
+
+    @Test
+    void orderNumbersAreScopedToOwnerWithoutLoadingItems() {
+        var ids = Set.of(ORDER_ID, UUID.randomUUID());
+        when(orderRepository.findByUserIdAndIdIn(OWNER_ID, ids))
+                .thenReturn(List.of(new OrderRepository.OrderNumber(ORDER_ID, "P-00123")));
+
+        var result = service.getOrderNumbers(new GetOrderNumbers.Request(OWNER_ID, ids));
+
+        assertThat(result.numbers()).isEqualTo(Map.of(ORDER_ID, "P-00123"));
+        verifyNoInteractions(orderItemRepository, catalogServiceClient);
     }
 
     @Test
