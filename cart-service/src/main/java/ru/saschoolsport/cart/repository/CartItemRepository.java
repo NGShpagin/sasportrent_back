@@ -11,7 +11,12 @@ import java.util.UUID;
 
 public interface CartItemRepository extends JpaRepository<CartItem, UUID> {
 
-    List<CartItem> findAllByCartId(UUID cartId);
+    @Query("""
+            select item from CartItem item
+            where item.cart.id = :cartId
+            order by item.addedAt asc, item.id asc
+            """)
+    List<CartItem> findAllByCartId(@Param("cartId") UUID cartId);
 
     void deleteAllByCart_Id(UUID cartId);
 
