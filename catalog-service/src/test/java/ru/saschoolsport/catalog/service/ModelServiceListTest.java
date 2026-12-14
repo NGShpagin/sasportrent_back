@@ -109,12 +109,12 @@ class ModelServiceListTest {
         String json = new ObjectMapper().writeValueAsString(GetModelsResponse.from(new PageImpl<>(List.of(model))));
 
         assertThat(json).contains("\"isAvailable\":false");
-        assertThat(json).contains("\"photoLink\":null");
+        assertThat(json).contains("\"imageLink\":null");
         assertThat(json).contains(MODEL_ID.toString());
     }
 
     @Test
-    void getModels_includesTheFirstPhotoLink() throws Exception {
+    void getModels_includesTheFirstImageLink() throws Exception {
         Category category = new Category();
         category.setId(CATEGORY_ID);
         category.setName("Лыжи");
@@ -138,7 +138,7 @@ class ModelServiceListTest {
         String json = new ObjectMapper().writeValueAsString(
                 service.getModels(1, 10, "name", "asc", null, null, null, null, null));
 
-        assertThat(json).contains("\"photoLink\":\"https://s3.example/models/atomic.jpg\"");
+        assertThat(json).contains("\"imageLink\":\"https://s3.example/models/atomic.jpg\"");
     }
 
     @Test

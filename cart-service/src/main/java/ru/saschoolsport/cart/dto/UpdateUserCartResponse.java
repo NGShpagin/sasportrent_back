@@ -42,7 +42,7 @@ public class UpdateUserCartResponse {
         private Integer quantity;
         private Float price;
         private UUID categoryId;
-        private String photoLink;
+        private String imageLink;
 
         public static CartItemDto fromEntity(
                 CartItem item,
@@ -57,7 +57,7 @@ public class UpdateUserCartResponse {
                     .quantity(item.getQuantity())
                     .price(price)
                     .categoryId(model == null ? null : model.getCategoryId())
-                    .photoLink(model == null ? null : model.getPhotoLink())
+                    .imageLink(model == null ? null : model.getImageLink())
                     .build();
         }
     }

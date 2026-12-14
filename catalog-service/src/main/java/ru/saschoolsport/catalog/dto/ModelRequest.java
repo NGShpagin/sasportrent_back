@@ -37,4 +37,7 @@ public class ModelRequest {
 
     @NotNull(message = "isAvailable is required")
     private Boolean isAvailable;
+
+    @Size(max = 255, message = "imageLink must be at most 255 characters")
+    private String imageLink;
 }

@@ -33,8 +33,8 @@ public class GetModelsResponse {
     public static GetModelsResponse from(
             Page<Model> page,
             Map<UUID, Boolean> availabilityAtPoint,
-            Map<UUID, String> photoLinks) {
-        Map<UUID, String> links = photoLinks == null ? Map.of() : photoLinks;
+            Map<UUID, String> imageLinks) {
+        Map<UUID, String> links = imageLinks == null ? Map.of() : imageLinks;
         return GetModelsResponse.builder()
                 .data(page.getContent().stream()
                         .map(model -> ModelDto.fromEntity(model, availabilityAtPoint, links))
@@ -52,12 +52,12 @@ public class GetModelsResponse {
         private CategoryDto category;
         private BigDecimal pricePerHour;
         private Boolean isAvailable;
-        private String photoLink;
+        private String imageLink;
 
         private static ModelDto fromEntity(
                 Model model,
                 Map<UUID, Boolean> availabilityAtPoint,
-                Map<UUID, String> photoLinks) {
+                Map<UUID, String> imageLinks) {
             Boolean isAvailable = availabilityAtPoint == null
                     ? model.getIsAvailable()
                     : Boolean.TRUE.equals(availabilityAtPoint.get(model.getId()));
@@ -68,7 +68,7 @@ public class GetModelsResponse {
                     .category(CategoryDto.fromEntity(model.getCategory()))
                     .pricePerHour(model.getPricePerHour())
                     .isAvailable(isAvailable)
-                    .photoLink(photoLinks.get(model.getId()))
+                    .imageLink(imageLinks.get(model.getId()))
                     .build();
         }
     }

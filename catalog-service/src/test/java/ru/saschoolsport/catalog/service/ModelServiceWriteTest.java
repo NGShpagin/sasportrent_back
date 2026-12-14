@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ru.saschoolsport.catalog.dto.ModelRequest;
 import ru.saschoolsport.catalog.dto.ModelResponse;
 import ru.saschoolsport.catalog.entity.Category;
+import ru.saschoolsport.catalog.entity.ModelFile;
 import ru.saschoolsport.catalog.exception.UnresolvedReferenceException;
 import ru.saschoolsport.catalog.entity.Model;
 import ru.saschoolsport.catalog.repository.CategoryRepository;
@@ -31,6 +32,8 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import org.mockito.ArgumentCaptor;
 
 @ExtendWith(MockitoExtension.class)
 class ModelServiceWriteTest {
@@ -114,6 +117,69 @@ class ModelServiceWriteTest {
     }
 
     @Test
+    void createModel_storesTheImageLink() {
+        when(modelRepository.existsByName("Ski")).thenReturn(false);
+        when(categoryRepository.findById(CATEGORY_ID)).thenReturn(Optional.of(category()));
+        when(modelRepository.save(any())).thenAnswer(invocation -> {
+            Model saved = invocation.getArgument(0);
+            saved.setId(MODEL_ID);
+            return saved;
+        });
+        String link = "https://s3.example/models/ski.jpg";
+        ModelRequest body = request("Ski", "10");
+        body.setImageLink(link);
+
+        service.createModel(body);
+
+        ArgumentCaptor<ModelFile> file = ArgumentCaptor.forClass(ModelFile.class);
+        verify(modelFileRepository).save(file.capture());
+        assertThat(file.getValue().getLinkFileId()).isEqualTo(link);
+        assertThat(file.getValue().getModel().getId()).isEqualTo(MODEL_ID);
+    }
+
+    @Test
+    void updateModel_replacesTheImageLink() {
+        Model model = existing();
+        ModelFile file = new ModelFile();
+        file.setModel(model);
+        file.setLinkFileId("https://s3.example/models/old.jpg");
+        when(modelRepository.findByIdAndDeletedAtIsNull(MODEL_ID)).thenReturn(Optional.of(model));
+        when(modelRepository.existsByNameAndIdNot("Board", MODEL_ID)).thenReturn(false);
+        when(categoryRepository.findById(CATEGORY_ID)).thenReturn(Optional.of(category()));
+        when(modelFileRepository.findByModelIdIn(List.of(MODEL_ID))).thenReturn(List.of(file));
+        ModelRequest body = request("Board", "15.5");
+        body.setImageLink("https://s3.example/models/new.jpg");
+
+        service.updateModel(MODEL_ID, body);
+
+        assertThat(file.getLinkFileId()).isEqualTo("https://s3.example/models/new.jpg");
+        verify(modelFileRepository, never()).save(any());
+    }
+
+    @Test
+    void updateModel_blankImageLinkLeavesThePhoto() {
+        Model model = existing();
+        when(modelRepository.findByIdAndDeletedAtIsNull(MODEL_ID)).thenReturn(Optional.of(model));
+        when(modelRepository.existsByNameAndIdNot("Board", MODEL_ID)).thenReturn(false);
+        when(categoryRepository.findById(CATEGORY_ID)).thenReturn(Optional.of(category()));
+
+        service.updateModel(MODEL_ID, request("Board", "15.5"));
+
+        verify(modelFileRepository, never()).save(any());
+    }
+
+    @Test
+    void createModel_rejectsAnInvalidImageLink() {
+        ModelRequest body = request("Ski", "10");
+        body.setImageLink("http://s3.example/models/ski.jpg");
+
+        assertThatThrownBy(() -> service.createModel(body))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("imageLink must be an https URL of at most 255 characters");
+        verify(modelRepository, never()).save(any());
+    }
+
+    @Test
     void deleteModel_marksTheModelDeleted() {
         Model model = existing();
         when(modelRepository.findByIdAndDeletedAtIsNull(MODEL_ID)).thenReturn(Optional.of(model));
@@ -125,7 +191,7 @@ class ModelServiceWriteTest {
     }
 
     private static ModelRequest request(String name, String price) {
-        return new ModelRequest(name, "Atomic", CATEGORY_ID, new BigDecimal(price), true);
+        return new ModelRequest(name, "Atomic", CATEGORY_ID, new BigDecimal(price), true, null);
     }
 
     private static Category category() {

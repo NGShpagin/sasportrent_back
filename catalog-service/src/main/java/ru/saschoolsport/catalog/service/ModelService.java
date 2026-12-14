@@ -88,13 +88,13 @@ public class ModelService {
         return GetModelsResponse.from(
                 models,
                 availabilityAtPoint(content, pickupPointId),
-                photoLinks(content));
+                imageLinks(content));
     }
 
     @Transactional(readOnly = true)
     public ModelResponse getModel(UUID modelId) {
         Model model = activeModel(modelId);
-        return ModelResponse.fromEntity(model, photoLinks(List.of(model)).get(model.getId()));
+        return ModelResponse.fromEntity(model, imageLinks(List.of(model)).get(model.getId()));
     }
 
     private Map<UUID, Boolean> availabilityAtPoint(List<Model> models, UUID pickupPointId) {
@@ -124,20 +124,24 @@ public class ModelService {
         if (modelRepository.existsByName(name)) {
             throw new EntityExistsException("Model name already exists");
         }
+        String imageLink = normalizeImageLink(request.getImageLink());
         Model model = new Model();
         apply(model, request, name);
         Model saved = modelRepository.save(model);
-        return ModelResponse.fromEntity(saved, photoLinks(List.of(saved)).get(saved.getId()));
+        attachPhoto(saved, imageLink);
+        return ModelResponse.fromEntity(saved, imageLinks(List.of(saved)).get(saved.getId()));
     }
 
     @Transactional
     public void updateModel(UUID modelId, ModelRequest request) {
+        String imageLink = normalizeImageLink(request.getImageLink());
         Model model = activeModel(modelId);
         String name = request.getName().trim();
         if (modelRepository.existsByNameAndIdNot(name, modelId)) {
             throw new EntityExistsException("Model name already exists");
         }
         apply(model, request, name);
+        attachPhoto(model, imageLink);
     }
 
     @Transactional
@@ -161,6 +165,32 @@ public class ModelService {
         model.setIsAvailable(request.getIsAvailable());
     }
 
+    private void attachPhoto(Model model, String imageLink) {
+        if (imageLink == null || model.getId() == null) {
+            return;
+        }
+        List<ModelFile> existing = modelFileRepository.findByModelIdIn(List.of(model.getId()));
+        if (existing.isEmpty()) {
+            ModelFile file = new ModelFile();
+            file.setModel(model);
+            file.setLinkFileId(imageLink);
+            modelFileRepository.save(file);
+            return;
+        }
+        existing.get(0).setLinkFileId(imageLink);
+    }
+
+    private static String normalizeImageLink(String imageLink) {
+        if (imageLink == null || imageLink.isBlank()) {
+            return null;
+        }
+        String link = imageLink.trim();
+        if (link.length() > 255 || link.chars().anyMatch(Character::isWhitespace) || !link.startsWith("https://")) {
+            throw new IllegalArgumentException("imageLink must be an https URL of at most 255 characters");
+        }
+        return link;
+    }
+
     @Transactional(readOnly = true)
     public GetModelsInfoInternalResponse getModelsInternal(List<UUID> modelIds) {
         if (modelIds == null || modelIds.isEmpty()) {
@@ -181,10 +211,10 @@ public class ModelService {
         List<UUID> notFound = requested.stream()
                 .filter(id -> !foundById.containsKey(id))
                 .toList();
-        return GetModelsInfoInternalResponse.from(found, notFound, photoLinks(found));
+        return GetModelsInfoInternalResponse.from(found, notFound, imageLinks(found));
     }
 
-    private Map<UUID, String> photoLinks(Collection<Model> models) {
+    private Map<UUID, String> imageLinks(Collection<Model> models) {
         List<UUID> ids = models.stream().map(Model::getId).filter(Objects::nonNull).distinct().toList();
         if (ids.isEmpty()) {
             return Map.of();

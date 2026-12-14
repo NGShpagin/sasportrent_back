@@ -22,8 +22,8 @@ public class GetModelsInfoInternalResponse {
     public static GetModelsInfoInternalResponse from(
             List<Model> models,
             List<UUID> modelsNotFound,
-            Map<UUID, String> photoLinks) {
-        Map<UUID, String> links = photoLinks == null ? Map.of() : photoLinks;
+            Map<UUID, String> imageLinks) {
+        Map<UUID, String> links = imageLinks == null ? Map.of() : imageLinks;
         return GetModelsInfoInternalResponse.builder()
                 .models(models.stream().map(model -> ModelDto.fromEntity(model, links)).toList())
                 .modelsNotFound(modelsNotFound)
@@ -37,15 +37,15 @@ public class GetModelsInfoInternalResponse {
         private String itemName;
         private BigDecimal pricePerHour;
         private UUID categoryId;
-        private String photoLink;
+        private String imageLink;
 
-        private static ModelDto fromEntity(Model model, Map<UUID, String> photoLinks) {
+        private static ModelDto fromEntity(Model model, Map<UUID, String> imageLinks) {
             return ModelDto.builder()
                     .id(model.getId())
                     .itemName(model.getName())
                     .pricePerHour(model.getPricePerHour())
                     .categoryId(model.getCategory().getId())
-                    .photoLink(photoLinks.get(model.getId()))
+                    .imageLink(imageLinks.get(model.getId()))
                     .build();
         }
     }

@@ -11,6 +11,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import ru.saschoolsport.catalog.dto.ErrorResponse;
 
 import java.time.LocalDateTime;
@@ -38,6 +40,20 @@ public class RestExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex) {
         return error(HttpStatus.BAD_REQUEST, "Bad request", ex.getMessage());
+    }
+
+    @ExceptionHandler({MaxUploadSizeExceededException.class, MissingServletRequestPartException.class})
+    public ResponseEntity<ErrorResponse> handleUpload(Exception ex) {
+        String message = ex instanceof MaxUploadSizeExceededException
+                ? "Photo must be at most 5 MB"
+                : "Photo is required";
+        return error(HttpStatus.BAD_REQUEST, "Bad request", message);
+    }
+
+    @ExceptionHandler(StorageUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleStorage(StorageUnavailableException ex) {
+        log.error("Photo storage failed: {}", ex.getMessage());
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "Storage unavailable", ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

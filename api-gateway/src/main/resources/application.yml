@@ -10,6 +10,8 @@ spring:
       - "optional:file:../.env[.properties]"
   application:
     name: api-gateway
+  codec:
+    max-in-memory-size: 8MB
   cloud:
     gateway:
       server:
@@ -193,6 +195,9 @@ gateway:
       - methods: [POST]
         paths: ["/api/v1/models/check-availability"]
         permission: catalog-service.models.check-availability
+      - methods: [POST]
+        paths: ["/api/v1/models/photos"]
+        permission: catalog-service.models.create
       - methods: [POST]
         paths: ["/api/v1/models"]
         permission: catalog-service.models.create

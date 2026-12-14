@@ -3,9 +3,12 @@ package ru.saschoolsport.catalog.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import ru.saschoolsport.catalog.dto.*;
+import ru.saschoolsport.catalog.service.ModelImageStorage;
 import ru.saschoolsport.catalog.service.ModelService;
 
 import java.math.BigDecimal;
@@ -18,6 +21,7 @@ import java.util.UUID;
 public class ModelController {
 
     private final ModelService modelService;
+    private final ModelImageStorage modelImageStorage;
 
     @GetMapping("/v1/models")
     public ResponseEntity<GetModelsResponse> getModels(
@@ -38,6 +42,11 @@ public class ModelController {
     @GetMapping("/v1/models/{id}")
     public ResponseEntity<ModelResponse> getModel(@PathVariable("id") UUID modelId) {
         return ResponseEntity.ok(modelService.getModel(modelId));
+    }
+
+    @PostMapping(value = "/v1/models/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ImageLinkResponse> uploadModelPhoto(@RequestParam("file") MultipartFile file) {
+        return ResponseEntity.ok(new ImageLinkResponse(modelImageStorage.upload(file)));
     }
 
     @PostMapping("/v1/models")

@@ -21,9 +21,9 @@ public class ModelResponse {
     private CategoryDto category;
     private BigDecimal pricePerHour;
     private Boolean isAvailable;
-    private String photoLink;
+    private String imageLink;
 
-    public static ModelResponse fromEntity(Model model, String photoLink) {
+    public static ModelResponse fromEntity(Model model, String imageLink) {
         return ModelResponse.builder()
                 .id(model.getId())
                 .name(model.getName())
@@ -31,7 +31,7 @@ public class ModelResponse {
                 .category(CategoryDto.fromEntity(model.getCategory()))
                 .pricePerHour(model.getPricePerHour())
                 .isAvailable(model.getIsAvailable())
-                .photoLink(photoLink)
+                .imageLink(imageLink)
                 .build();
     }
 
