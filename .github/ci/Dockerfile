@@ -12,11 +12,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system app && useradd --system --gid app --no-create-home app
 WORKDIR /app
-# layers ordered from the least to the most frequently changing -> better image cache reuse
-COPY --from=extract --chown=app:app /workspace/extracted/dependencies/ ./
-COPY --from=extract --chown=app:app /workspace/extracted/spring-boot-loader/ ./
-COPY --from=extract --chown=app:app /workspace/extracted/snapshot-dependencies/ ./
-COPY --from=extract --chown=app:app /workspace/extracted/application/ ./
+# Independent layers let BuildKit reuse dependencies when only application classes change.
+COPY --link --from=extract /workspace/extracted/dependencies/ ./
+COPY --link --from=extract /workspace/extracted/spring-boot-loader/ ./
+COPY --link --from=extract /workspace/extracted/snapshot-dependencies/ ./
+COPY --link --from=extract /workspace/extracted/application/ ./
 USER app
 ARG PORT
 EXPOSE ${PORT}

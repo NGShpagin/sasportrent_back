@@ -168,7 +168,8 @@ jobs:
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
           cache-from: type=gha,scope=${{ matrix.service }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+          # Do not upload the input JAR and extraction stage a second time.
+          cache-to: type=gha,mode=min,scope=${{ matrix.service }}
 
   vendor:
     needs: verify
@@ -194,7 +195,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Reject stale releases
-        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+        run: |
+          # A newer documentation-only push has no workflow of its own.
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- . ':(exclude)*.md' ':(exclude)docs/**'
       - name: Stage and deploy
         env:
           TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
